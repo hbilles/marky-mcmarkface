@@ -1,0 +1,66 @@
+import Foundation
+
+struct MarkdownDocument: Identifiable, Codable, Hashable {
+    let id: UUID
+    var title: String
+    var content: String
+    var folderID: UUID?
+    var createdAt: Date
+    var modifiedAt: Date
+
+    init(id: UUID = UUID(), title: String = "Untitled", content: String = "", folderID: UUID? = nil) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.folderID = folderID
+        self.createdAt = Date()
+        self.modifiedAt = Date()
+    }
+
+    var fileName: String {
+        return "\(title).md"
+    }
+
+    mutating func updateContent(_ newContent: String) {
+        content = newContent
+        modifiedAt = Date()
+    }
+
+    mutating func rename(to newTitle: String) {
+        title = newTitle
+        modifiedAt = Date()
+    }
+}
+
+extension MarkdownDocument {
+    static let sampleDocument = MarkdownDocument(
+        title: "Welcome",
+        content: """
+        # Welcome to Marky McMarkface
+
+        This is a **Markdown** editor and reader for macOS.
+
+        ## Features
+
+        - GitHub Flavored Markdown support
+        - Syntax highlighting
+        - Multiple view modes
+        - Dark and light themes
+
+        ### Code Example
+
+        ```swift
+        let greeting = "Hello, World!"
+        print(greeting)
+        ```
+
+        ### Task List
+
+        - [x] Create the app
+        - [ ] Write documentation
+        - [ ] Share with friends
+
+        > Enjoy writing in Markdown!
+        """
+    )
+}

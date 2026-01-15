@@ -1,0 +1,323 @@
+import SwiftUI
+
+struct SidebarView: View {
+    @EnvironmentObject var appState: AppState
+    @State private var isShowingNewFolderDialog = false
+    @State private var newFolderName = ""
+    @State private var editingItemID: UUID?
+    @State private var editingName = ""
+    @State private var itemToDelete: DeletableItem?
+
+    enum DeletableItem: Identifiable {
+        case document(UUID)
+        case folder(UUID)
+
+        var id: UUID {
+            switch self {
+            case .document(let id): return id
+            case .folder(let id): return id
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Search bar
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundColor(.secondary)
+                TextField("Search", text: $appState.searchText)
+                    .textFieldStyle(.plain)
+                if !appState.searchText.isEmpty {
+                    Button(action: { appState.searchText = "" }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(8)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .cornerRadius(8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            Divider()
+
+            // File list
+            List(selection: $appState.selectedDocumentID) {
+                // Root documents section
+                Section("Documents") {
+                    ForEach(appState.rootDocuments) { doc in
+                        DocumentRow(
+                            document: doc,
+                            isEditing: editingItemID == doc.id,
+                            editingName: $editingName,
+                            onCommitRename: { commitRename(doc.id) },
+                            onCancelRename: { cancelRename() }
+                        )
+                        .tag(doc.id)
+                        .contextMenu {
+                            documentContextMenu(for: doc)
+                        }
+                    }
+                }
+
+                // Folders sections
+                ForEach(appState.folders) { folder in
+                    Section {
+                        ForEach(appState.documentsInFolder(folder.id)) { doc in
+                            DocumentRow(
+                                document: doc,
+                                isEditing: editingItemID == doc.id,
+                                editingName: $editingName,
+                                onCommitRename: { commitRename(doc.id) },
+                                onCancelRename: { cancelRename() }
+                            )
+                            .tag(doc.id)
+                            .contextMenu {
+                                documentContextMenu(for: doc)
+                            }
+                        }
+                    } header: {
+                        FolderHeader(
+                            folder: folder,
+                            isEditing: editingItemID == folder.id,
+                            editingName: $editingName,
+                            onCommitRename: { commitFolderRename(folder.id) },
+                            onCancelRename: { cancelRename() }
+                        )
+                        .contextMenu {
+                            folderContextMenu(for: folder)
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+
+            Divider()
+
+            // Bottom toolbar
+            HStack {
+                Button(action: { appState.createNewDocument() }) {
+                    Image(systemName: "doc.badge.plus")
+                }
+                .buttonStyle(.plain)
+                .help("New Document (⌘N)")
+
+                Button(action: { isShowingNewFolderDialog = true }) {
+                    Image(systemName: "folder.badge.plus")
+                }
+                .buttonStyle(.plain)
+                .help("New Folder (⇧⌘N)")
+
+                Spacer()
+            }
+            .padding(8)
+        }
+        .sheet(isPresented: $isShowingNewFolderDialog) {
+            NewFolderDialog(
+                folderName: $newFolderName,
+                isPresented: $isShowingNewFolderDialog
+            ) {
+                if !newFolderName.isEmpty {
+                    let folder = Folder(name: newFolderName)
+                    appState.folders.append(folder)
+                    DocumentManager.shared.saveFolder(folder)
+                }
+                newFolderName = ""
+            }
+        }
+        .alert("Delete Item", isPresented: .init(
+            get: { itemToDelete != nil },
+            set: { if !$0 { itemToDelete = nil } }
+        )) {
+            Button("Cancel", role: .cancel) {
+                itemToDelete = nil
+            }
+            Button("Delete", role: .destructive) {
+                if let item = itemToDelete {
+                    switch item {
+                    case .document(let id):
+                        appState.deleteDocument(id)
+                    case .folder(let id):
+                        appState.deleteFolder(id)
+                    }
+                }
+                itemToDelete = nil
+            }
+        } message: {
+            Text("Are you sure you want to delete this item? This action cannot be undone.")
+        }
+    }
+
+    // MARK: - Context Menus
+
+    @ViewBuilder
+    private func documentContextMenu(for doc: MarkdownDocument) -> some View {
+        Button("Rename") {
+            startRename(doc.id, currentName: doc.title)
+        }
+
+        Menu("Move to") {
+            Button("Root") {
+                appState.moveDocument(doc.id, to: nil)
+            }
+            Divider()
+            ForEach(appState.folders) { folder in
+                Button(folder.name) {
+                    appState.moveDocument(doc.id, to: folder.id)
+                }
+            }
+        }
+
+        Divider()
+
+        Button("Delete", role: .destructive) {
+            itemToDelete = .document(doc.id)
+        }
+    }
+
+    @ViewBuilder
+    private func folderContextMenu(for folder: Folder) -> some View {
+        Button("New Document in Folder") {
+            appState.createNewDocument(in: folder.id)
+        }
+
+        Button("Rename") {
+            startRename(folder.id, currentName: folder.name)
+        }
+
+        Divider()
+
+        Button("Delete Folder", role: .destructive) {
+            itemToDelete = .folder(folder.id)
+        }
+    }
+
+    // MARK: - Rename Actions
+
+    private func startRename(_ id: UUID, currentName: String) {
+        editingItemID = id
+        editingName = currentName
+    }
+
+    private func commitRename(_ id: UUID) {
+        guard !editingName.isEmpty else {
+            cancelRename()
+            return
+        }
+        appState.renameDocument(id, to: editingName)
+        cancelRename()
+    }
+
+    private func commitFolderRename(_ id: UUID) {
+        guard !editingName.isEmpty else {
+            cancelRename()
+            return
+        }
+        appState.renameFolder(id, to: editingName)
+        cancelRename()
+    }
+
+    private func cancelRename() {
+        editingItemID = nil
+        editingName = ""
+    }
+}
+
+// MARK: - Document Row
+
+struct DocumentRow: View {
+    let document: MarkdownDocument
+    let isEditing: Bool
+    @Binding var editingName: String
+    let onCommitRename: () -> Void
+    let onCancelRename: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: "doc.text")
+                .foregroundColor(.accentColor)
+
+            if isEditing {
+                TextField("Name", text: $editingName, onCommit: onCommitRename)
+                    .textFieldStyle(.roundedBorder)
+                    .onExitCommand(perform: onCancelRename)
+            } else {
+                Text(document.title)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - Folder Header
+
+struct FolderHeader: View {
+    let folder: Folder
+    let isEditing: Bool
+    @Binding var editingName: String
+    let onCommitRename: () -> Void
+    let onCancelRename: () -> Void
+
+    var body: some View {
+        HStack {
+            Image(systemName: "folder.fill")
+                .foregroundColor(.orange)
+
+            if isEditing {
+                TextField("Name", text: $editingName, onCommit: onCommitRename)
+                    .textFieldStyle(.roundedBorder)
+                    .onExitCommand(perform: onCancelRename)
+            } else {
+                Text(folder.name)
+                    .fontWeight(.medium)
+            }
+        }
+    }
+}
+
+// MARK: - New Folder Dialog
+
+struct NewFolderDialog: View {
+    @Binding var folderName: String
+    @Binding var isPresented: Bool
+    let onCreate: () -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("New Folder")
+                .font(.headline)
+
+            TextField("Folder name", text: $folderName)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 250)
+
+            HStack {
+                Button("Cancel") {
+                    folderName = ""
+                    isPresented = false
+                }
+                .keyboardShortcut(.cancelAction)
+
+                Button("Create") {
+                    onCreate()
+                    isPresented = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(folderName.isEmpty)
+            }
+        }
+        .padding(24)
+    }
+}
+
+#Preview {
+    SidebarView()
+        .environmentObject(AppState())
+        .frame(width: 250, height: 500)
+}
