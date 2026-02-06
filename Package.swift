@@ -10,15 +10,13 @@ let package = Package(
         .executable(name: "MarkyMcMarkface", targets: ["MarkyMcMarkface"])
     ],
     dependencies: [
-        .package(url: "https://github.com/gonzalezreal/swift-markdown-ui", from: "2.4.0"),
-        .package(url: "https://github.com/kyle-n/HighlightedTextEditor", from: "2.1.0")
+        .package(url: "https://github.com/gonzalezreal/swift-markdown-ui", from: "2.4.0")
     ],
     targets: [
         .executableTarget(
             name: "MarkyMcMarkface",
             dependencies: [
-                .product(name: "MarkdownUI", package: "swift-markdown-ui"),
-                .product(name: "HighlightedTextEditor", package: "HighlightedTextEditor")
+                .product(name: "MarkdownUI", package: "swift-markdown-ui")
             ],
             path: "MarkyMcMarkface"
         )

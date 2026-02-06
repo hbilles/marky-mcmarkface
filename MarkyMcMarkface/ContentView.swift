@@ -11,8 +11,17 @@ struct ContentView: View {
             MainEditorView()
         }
         .frame(minWidth: 800, minHeight: 600)
-        .onAppear {
-            appState.loadDocuments()
+        .alert("Error", isPresented: .init(
+            get: { appState.errorMessage != nil },
+            set: { if !$0 { appState.errorMessage = nil } }
+        )) {
+            Button("OK") {
+                appState.errorMessage = nil
+            }
+        } message: {
+            if let message = appState.errorMessage {
+                Text(message)
+            }
         }
     }
 }

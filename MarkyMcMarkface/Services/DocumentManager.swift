@@ -1,5 +1,31 @@
 import Foundation
 
+enum DocumentError: LocalizedError {
+    case directoryNotFound
+    case saveFailed(String)
+    case renameFailed(String)
+    case deleteFailed(String)
+    case folderCreationFailed(String)
+    case metadataSaveFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .directoryNotFound:
+            return "Could not locate the Documents directory."
+        case .saveFailed(let detail):
+            return "Failed to save document: \(detail)"
+        case .renameFailed(let detail):
+            return "Failed to rename: \(detail)"
+        case .deleteFailed(let detail):
+            return "Failed to delete: \(detail)"
+        case .folderCreationFailed(let detail):
+            return "Failed to create folder: \(detail)"
+        case .metadataSaveFailed(let detail):
+            return "Failed to save metadata: \(detail)"
+        }
+    }
+}
+
 class DocumentManager {
     static let shared = DocumentManager()
 
@@ -8,22 +34,25 @@ class DocumentManager {
     private let metadataFileName = ".metadata.json"
 
     var appDirectory: URL {
-        let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!
+        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            // Fallback to a temporary directory -- callers should handle errors
+            return fileManager.temporaryDirectory.appendingPathComponent(appFolderName)
+        }
         return documentsURL.appendingPathComponent(appFolderName)
     }
 
     private init() {
-        createAppDirectoryIfNeeded()
+        try? createAppDirectoryIfNeeded()
     }
 
     // MARK: - Directory Management
 
-    private func createAppDirectoryIfNeeded() {
+    private func createAppDirectoryIfNeeded() throws {
         if !fileManager.fileExists(atPath: appDirectory.path) {
             do {
                 try fileManager.createDirectory(at: appDirectory, withIntermediateDirectories: true)
             } catch {
-                print("Error creating app directory: \(error)")
+                throw DocumentError.folderCreationFailed(error.localizedDescription)
             }
         }
     }
@@ -74,12 +103,12 @@ class DocumentManager {
         return metadata
     }
 
-    private func saveMetadata(_ metadata: Metadata) {
+    private func saveMetadata(_ metadata: Metadata) throws {
         do {
             let data = try JSONEncoder().encode(metadata)
-            try data.write(to: metadataURL)
+            try data.write(to: metadataURL, options: .atomic)
         } catch {
-            print("Error saving metadata: \(error)")
+            throw DocumentError.metadataSaveFailed(error.localizedDescription)
         }
     }
 
@@ -129,7 +158,7 @@ class DocumentManager {
         }
     }
 
-    func saveDocument(_ document: MarkdownDocument) {
+    func saveDocument(_ document: MarkdownDocument) throws {
         var metadata = loadMetadata()
 
         // Get folder if exists
@@ -138,7 +167,11 @@ class DocumentManager {
 
         // Create folder directory if needed
         if folder != nil && !fileManager.fileExists(atPath: targetDir.path) {
-            try? fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
+            do {
+                try fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
+            } catch {
+                throw DocumentError.folderCreationFailed(error.localizedDescription)
+            }
         }
 
         // Save the markdown file
@@ -146,7 +179,7 @@ class DocumentManager {
         do {
             try document.content.write(to: fileURL, atomically: true, encoding: .utf8)
         } catch {
-            print("Error saving document: \(error)")
+            throw DocumentError.saveFailed(error.localizedDescription)
         }
 
         // Update metadata
@@ -168,10 +201,10 @@ class DocumentManager {
             ))
         }
 
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 
-    func renameDocument(_ document: MarkdownDocument, to newTitle: String) {
+    func renameDocument(_ document: MarkdownDocument, to newTitle: String) throws {
         var metadata = loadMetadata()
         let folder = metadata.folders.first { $0.id == document.folderID }
         let targetDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
@@ -182,7 +215,7 @@ class DocumentManager {
         do {
             try fileManager.moveItem(at: oldURL, to: newURL)
         } catch {
-            print("Error renaming document: \(error)")
+            throw DocumentError.renameFailed(error.localizedDescription)
         }
 
         // Update metadata
@@ -190,10 +223,33 @@ class DocumentManager {
             metadata.documents[index].title = newTitle
             metadata.documents[index].modifiedAt = Date()
         }
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 
-    func deleteDocument(_ document: MarkdownDocument) {
+    func moveDocument(_ document: MarkdownDocument, from oldFolderID: UUID?, to newFolderID: UUID?) throws {
+        let metadata = loadMetadata()
+
+        // Resolve old location
+        let oldFolder = metadata.folders.first { $0.id == oldFolderID }
+        let oldDir = oldFolder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
+        let oldURL = oldDir.appendingPathComponent(document.fileName)
+
+        // Save to new location (this also updates metadata)
+        var movedDoc = document
+        movedDoc.folderID = newFolderID
+        try saveDocument(movedDoc)
+
+        // Delete old file if it's in a different location
+        let newFolder = metadata.folders.first { $0.id == newFolderID }
+        let newDir = newFolder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
+        let newURL = newDir.appendingPathComponent(document.fileName)
+
+        if oldURL != newURL {
+            try? fileManager.removeItem(at: oldURL)
+        }
+    }
+
+    func deleteDocument(_ document: MarkdownDocument) throws {
         var metadata = loadMetadata()
         let folder = metadata.folders.first { $0.id == document.folderID }
         let targetDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
@@ -203,11 +259,11 @@ class DocumentManager {
         do {
             try fileManager.removeItem(at: fileURL)
         } catch {
-            print("Error deleting document: \(error)")
+            throw DocumentError.deleteFailed(error.localizedDescription)
         }
 
         metadata.documents.removeAll { $0.id == document.id }
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 
     // MARK: - Folder Operations
@@ -222,7 +278,7 @@ class DocumentManager {
         }
     }
 
-    func saveFolder(_ folder: Folder) {
+    func saveFolder(_ folder: Folder) throws {
         var metadata = loadMetadata()
         let folderDir = appDirectory.appendingPathComponent(folder.name)
 
@@ -231,7 +287,7 @@ class DocumentManager {
             do {
                 try fileManager.createDirectory(at: folderDir, withIntermediateDirectories: true)
             } catch {
-                print("Error creating folder: \(error)")
+                throw DocumentError.folderCreationFailed(error.localizedDescription)
             }
         }
 
@@ -252,10 +308,10 @@ class DocumentManager {
             ))
         }
 
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 
-    func renameFolder(_ folder: Folder, to newName: String) {
+    func renameFolder(_ folder: Folder, to newName: String) throws {
         var metadata = loadMetadata()
         let oldURL = appDirectory.appendingPathComponent(folder.name)
         let newURL = appDirectory.appendingPathComponent(newName)
@@ -263,7 +319,7 @@ class DocumentManager {
         do {
             try fileManager.moveItem(at: oldURL, to: newURL)
         } catch {
-            print("Error renaming folder: \(error)")
+            throw DocumentError.renameFailed(error.localizedDescription)
         }
 
         // Update metadata
@@ -271,10 +327,10 @@ class DocumentManager {
             metadata.folders[index].name = newName
             metadata.folders[index].modifiedAt = Date()
         }
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 
-    func deleteFolder(_ folder: Folder) {
+    func deleteFolder(_ folder: Folder) throws {
         var metadata = loadMetadata()
         let folderDir = appDirectory.appendingPathComponent(folder.name)
 
@@ -286,13 +342,18 @@ class DocumentManager {
             }
         }
 
+        // Update metadata for documents that belonged to this folder
+        for i in metadata.documents.indices where metadata.documents[i].folderID == folder.id {
+            metadata.documents[i].folderID = nil
+        }
+
         do {
             try fileManager.removeItem(at: folderDir)
         } catch {
-            print("Error deleting folder: \(error)")
+            throw DocumentError.deleteFailed(error.localizedDescription)
         }
 
         metadata.folders.removeAll { $0.id == folder.id }
-        saveMetadata(metadata)
+        try saveMetadata(metadata)
     }
 }

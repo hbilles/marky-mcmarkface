@@ -1,6 +1,16 @@
 import SwiftUI
 import AppKit
 
+// MARK: - Formatting Actions
+
+enum MarkdownFormatAction: String {
+    case bold, italic, heading, code, codeBlock, link, unorderedList, orderedList, taskList, quote, strikethrough
+}
+
+extension Notification.Name {
+    static let markdownFormat = Notification.Name("markdownFormat")
+}
+
 // MARK: - Native macOS Text Editor with Syntax Highlighting
 
 struct NativeEditorView: NSViewRepresentable {
@@ -38,6 +48,7 @@ struct NativeEditorView: NSViewRepresentable {
         context.coordinator.currentFontSize = fontSize
 
         textView.string = text
+        context.coordinator.activeTextView = textView
         context.coordinator.applyHighlighting(to: textView)
 
         return scrollView
@@ -55,7 +66,19 @@ struct NativeEditorView: NSViewRepresentable {
         if textView.string != text {
             let selectedRanges = textView.selectedRanges
             textView.string = text
-            textView.selectedRanges = selectedRanges
+
+            // Clamp restored selection ranges to valid bounds of the new text
+            let maxLength = text.utf16.count
+            let clampedRanges = selectedRanges.compactMap { rangeValue -> NSValue? in
+                let range = rangeValue.rangeValue
+                let clampedLocation = min(range.location, maxLength)
+                let clampedLength = min(range.length, maxLength - clampedLocation)
+                return NSValue(range: NSRange(location: clampedLocation, length: clampedLength))
+            }
+            if !clampedRanges.isEmpty {
+                textView.selectedRanges = clampedRanges
+            }
+
             context.coordinator.applyHighlighting(to: textView)
         } else if fontSizeChanged {
             // Font size changed, reapply all formatting
@@ -71,10 +94,30 @@ struct NativeEditorView: NSViewRepresentable {
         var parent: NativeEditorView
         var currentFontSize: CGFloat = 14
         var isUpdating = false
+        weak var activeTextView: NSTextView?
+        private var formatObserver: NSObjectProtocol?
 
         init(_ parent: NativeEditorView) {
             self.parent = parent
             self.currentFontSize = parent.fontSize
+            super.init()
+            formatObserver = NotificationCenter.default.addObserver(
+                forName: .markdownFormat,
+                object: nil,
+                queue: .main
+            ) { [weak self] notification in
+                guard let self,
+                      let textView = self.activeTextView,
+                      let action = notification.userInfo?["action"] as? String,
+                      let formatAction = MarkdownFormatAction(rawValue: action) else { return }
+                self.applyFormat(formatAction, to: textView)
+            }
+        }
+
+        deinit {
+            if let observer = formatObserver {
+                NotificationCenter.default.removeObserver(observer)
+            }
         }
 
         func textDidChange(_ notification: Notification) {
@@ -85,6 +128,131 @@ struct NativeEditorView: NSViewRepresentable {
             parent.text = textView.string
 
             // Apply highlighting after a brief delay to avoid performance issues while typing
+            DispatchQueue.main.async { [weak self] in
+                self?.applyHighlighting(to: textView)
+                self?.isUpdating = false
+            }
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            if let textView = notification.object as? NSTextView {
+                activeTextView = textView
+            }
+        }
+
+        // MARK: - Formatting
+
+        private func applyFormat(_ action: MarkdownFormatAction, to textView: NSTextView) {
+            let selectedRange = textView.selectedRange()
+            let text = textView.string as NSString
+            let selectedText = text.substring(with: selectedRange)
+
+            let replacement: String
+            let cursorOffset: Int
+
+            switch action {
+            case .bold:
+                if selectedText.isEmpty {
+                    replacement = "**bold**"
+                    cursorOffset = 2
+                } else {
+                    replacement = "**\(selectedText)**"
+                    cursorOffset = replacement.count
+                }
+            case .italic:
+                if selectedText.isEmpty {
+                    replacement = "*italic*"
+                    cursorOffset = 1
+                } else {
+                    replacement = "*\(selectedText)*"
+                    cursorOffset = replacement.count
+                }
+            case .heading:
+                if selectedText.isEmpty {
+                    replacement = "## Heading"
+                    cursorOffset = 3
+                } else {
+                    replacement = "## \(selectedText)"
+                    cursorOffset = replacement.count
+                }
+            case .code:
+                if selectedText.isEmpty {
+                    replacement = "`code`"
+                    cursorOffset = 1
+                } else {
+                    replacement = "`\(selectedText)`"
+                    cursorOffset = replacement.count
+                }
+            case .codeBlock:
+                if selectedText.isEmpty {
+                    replacement = "```\n\n```"
+                    cursorOffset = 4
+                } else {
+                    replacement = "```\n\(selectedText)\n```"
+                    cursorOffset = replacement.count
+                }
+            case .link:
+                if selectedText.isEmpty {
+                    replacement = "[link text](url)"
+                    cursorOffset = 1
+                } else {
+                    replacement = "[\(selectedText)](url)"
+                    cursorOffset = replacement.count - 4
+                }
+            case .unorderedList:
+                if selectedText.isEmpty {
+                    replacement = "- "
+                    cursorOffset = 2
+                } else {
+                    let lines = selectedText.components(separatedBy: .newlines)
+                    replacement = lines.map { "- \($0)" }.joined(separator: "\n")
+                    cursorOffset = replacement.count
+                }
+            case .orderedList:
+                if selectedText.isEmpty {
+                    replacement = "1. "
+                    cursorOffset = 3
+                } else {
+                    let lines = selectedText.components(separatedBy: .newlines)
+                    replacement = lines.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+                    cursorOffset = replacement.count
+                }
+            case .taskList:
+                if selectedText.isEmpty {
+                    replacement = "- [ ] "
+                    cursorOffset = 6
+                } else {
+                    let lines = selectedText.components(separatedBy: .newlines)
+                    replacement = lines.map { "- [ ] \($0)" }.joined(separator: "\n")
+                    cursorOffset = replacement.count
+                }
+            case .quote:
+                if selectedText.isEmpty {
+                    replacement = "> "
+                    cursorOffset = 2
+                } else {
+                    let lines = selectedText.components(separatedBy: .newlines)
+                    replacement = lines.map { "> \($0)" }.joined(separator: "\n")
+                    cursorOffset = replacement.count
+                }
+            case .strikethrough:
+                if selectedText.isEmpty {
+                    replacement = "~~text~~"
+                    cursorOffset = 2
+                } else {
+                    replacement = "~~\(selectedText)~~"
+                    cursorOffset = replacement.count
+                }
+            }
+
+            isUpdating = true
+            textView.insertText(replacement, replacementRange: selectedRange)
+            parent.text = textView.string
+
+            // Place cursor appropriately
+            let newCursorPosition = selectedRange.location + cursorOffset
+            textView.setSelectedRange(NSRange(location: newCursorPosition, length: 0))
+
             DispatchQueue.main.async { [weak self] in
                 self?.applyHighlighting(to: textView)
                 self?.isUpdating = false
@@ -140,14 +308,67 @@ struct MarkdownSyntaxRules {
         let attributes: [NSAttributedString.Key: Any]
     }
 
+    // MARK: - Pre-compiled regex patterns (cached as static lets)
+
+    private static let headingPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "^#{1,6}\\s+.+$", options: .anchorsMatchLines)
+    }()
+
+    private static let boldPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "(\\*\\*|__).+?(\\1)", options: [])
+    }()
+
+    private static let italicPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "(?<!\\*)\\*(?!\\*).+?(?<!\\*)\\*(?!\\*)|(?<!_)_(?!_).+?(?<!_)_(?!_)", options: [])
+    }()
+
+    private static let inlineCodePattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "`[^`]+`", options: [])
+    }()
+
+    private static let codeBlockPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "```[\\s\\S]*?```", options: [])
+    }()
+
+    private static let linkPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "\\[.+?\\]\\(.+?\\)", options: [])
+    }()
+
+    private static let imagePattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "!\\[.*?\\]\\(.+?\\)", options: [])
+    }()
+
+    private static let blockquotePattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "^>\\s+.+$", options: .anchorsMatchLines)
+    }()
+
+    private static let unorderedListPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "^\\s*[-*+]\\s+", options: .anchorsMatchLines)
+    }()
+
+    private static let orderedListPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "^\\s*\\d+\\.\\s+", options: .anchorsMatchLines)
+    }()
+
+    private static let taskListPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "^\\s*[-*+]\\s+\\[[ xX]\\]", options: .anchorsMatchLines)
+    }()
+
+    private static let strikethroughPattern: NSRegularExpression = {
+        try! NSRegularExpression(pattern: "~~.+?~~", options: [])
+    }()
+
     static func rules(for colorScheme: ColorScheme, fontSize: CGFloat) -> [Rule] {
         let isDark = colorScheme == .dark
         let baseFont = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
         let boldFont = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .bold)
+        let italicDescriptor = baseFont.fontDescriptor.withSymbolicTraits(.italic)
+        let italicFont = NSFont(descriptor: italicDescriptor, size: fontSize) ?? baseFont
 
         // Colors
         let headingColor = isDark ? NSColor(red: 0.4, green: 0.7, blue: 1.0, alpha: 1.0) : NSColor(red: 0.0, green: 0.4, blue: 0.8, alpha: 1.0)
         let boldColor = isDark ? NSColor(red: 1.0, green: 0.6, blue: 0.4, alpha: 1.0) : NSColor(red: 0.6, green: 0.2, blue: 0.0, alpha: 1.0)
+        let italicColor = isDark ? NSColor(red: 0.8, green: 0.6, blue: 0.9, alpha: 1.0) : NSColor(red: 0.5, green: 0.3, blue: 0.6, alpha: 1.0)
         let codeColor = isDark ? NSColor(red: 1.0, green: 0.5, blue: 0.6, alpha: 1.0) : NSColor(red: 0.8, green: 0.2, blue: 0.4, alpha: 1.0)
         let linkColor = isDark ? NSColor(red: 0.4, green: 0.8, blue: 1.0, alpha: 1.0) : NSColor(red: 0.0, green: 0.5, blue: 0.7, alpha: 1.0)
         let blockquoteColor = isDark ? NSColor(red: 0.6, green: 0.6, blue: 0.6, alpha: 1.0) : NSColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1.0)
@@ -156,79 +377,34 @@ struct MarkdownSyntaxRules {
 
         return [
             // Headers
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "^#{1,6}\\s+.+$", options: .anchorsMatchLines),
-                attributes: [.foregroundColor: headingColor, .font: boldFont]
-            ),
+            Rule(pattern: headingPattern, attributes: [.foregroundColor: headingColor, .font: boldFont]),
             // Bold **text** or __text__
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "(\\*\\*|__).+?(\\1)", options: []),
-                attributes: [.foregroundColor: boldColor, .font: boldFont]
-            ),
+            Rule(pattern: boldPattern, attributes: [.foregroundColor: boldColor, .font: boldFont]),
+            // Italic *text* or _text_
+            Rule(pattern: italicPattern, attributes: [.foregroundColor: italicColor, .font: italicFont]),
             // Inline code `code`
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "`[^`]+`", options: []),
-                attributes: [.foregroundColor: codeColor, .font: baseFont]
-            ),
+            Rule(pattern: inlineCodePattern, attributes: [.foregroundColor: codeColor, .font: baseFont]),
             // Code blocks ```
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "```[\\s\\S]*?```", options: []),
-                attributes: [.foregroundColor: codeColor, .font: baseFont]
-            ),
+            Rule(pattern: codeBlockPattern, attributes: [.foregroundColor: codeColor, .font: baseFont]),
             // Links [text](url)
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "\\[.+?\\]\\(.+?\\)", options: []),
-                attributes: [.foregroundColor: linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue]
-            ),
+            Rule(pattern: linkPattern, attributes: [.foregroundColor: linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue]),
             // Images ![alt](url)
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "!\\[.*?\\]\\(.+?\\)", options: []),
-                attributes: [.foregroundColor: linkColor]
-            ),
+            Rule(pattern: imagePattern, attributes: [.foregroundColor: linkColor]),
             // Blockquotes
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "^>\\s+.+$", options: .anchorsMatchLines),
-                attributes: [.foregroundColor: blockquoteColor]
-            ),
+            Rule(pattern: blockquotePattern, attributes: [.foregroundColor: blockquoteColor]),
             // Unordered lists
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "^\\s*[-*+]\\s+", options: .anchorsMatchLines),
-                attributes: [.foregroundColor: listColor]
-            ),
+            Rule(pattern: unorderedListPattern, attributes: [.foregroundColor: listColor]),
             // Ordered lists
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "^\\s*\\d+\\.\\s+", options: .anchorsMatchLines),
-                attributes: [.foregroundColor: listColor]
-            ),
+            Rule(pattern: orderedListPattern, attributes: [.foregroundColor: listColor]),
             // Task lists
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "^\\s*[-*+]\\s+\\[[ xX]\\]", options: .anchorsMatchLines),
-                attributes: [.foregroundColor: taskColor]
-            ),
+            Rule(pattern: taskListPattern, attributes: [.foregroundColor: taskColor]),
             // Strikethrough
-            Rule(
-                pattern: try! NSRegularExpression(pattern: "~~.+?~~", options: []),
-                attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: blockquoteColor]
-            )
+            Rule(pattern: strikethroughPattern, attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: blockquoteColor]),
         ]
     }
 }
 
 // MARK: - Editor View Wrapper
-
-struct EditorView: View {
-    @Binding var text: String
-    let fontSize: CGFloat
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        NativeEditorView(text: $text, fontSize: fontSize, colorScheme: colorScheme)
-            .background(Color(nsColor: .textBackgroundColor))
-    }
-}
-
-// MARK: - Simple Editor View
 
 struct SimpleEditorView: View {
     @Binding var text: String

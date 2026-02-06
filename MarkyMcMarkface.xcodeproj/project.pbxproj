@@ -20,9 +20,7 @@
 		001000021 /* PreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000022 /* PreviewView.swift */; };
 		001000023 /* SplitEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000024 /* SplitEditorView.swift */; };
 		001000025 /* MainEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000026 /* MainEditorView.swift */; };
-		001000027 /* MarkdownHighlighting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000028 /* MarkdownHighlighting.swift */; };
 		001000029 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 001000030 /* MarkdownUI */; };
-		001000031 /* HighlightedTextEditor in Frameworks */ = {isa = PBXBuildFile; productRef = 001000032 /* HighlightedTextEditor */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,7 +38,6 @@
 		001000022 /* PreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewView.swift; sourceTree = "<group>"; };
 		001000024 /* SplitEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitEditorView.swift; sourceTree = "<group>"; };
 		001000026 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
-		001000028 /* MarkdownHighlighting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownHighlighting.swift; sourceTree = "<group>"; };
 		001000101 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		001000102 /* MarkyMcMarkface.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MarkyMcMarkface.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -51,7 +48,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				001000029 /* MarkdownUI in Frameworks */,
-				001000031 /* HighlightedTextEditor in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -116,7 +112,6 @@
 			isa = PBXGroup;
 			children = (
 				001000016 /* DocumentManager.swift */,
-				001000028 /* MarkdownHighlighting.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -139,7 +134,6 @@
 			name = MarkyMcMarkface;
 			packageProductDependencies = (
 				001000030 /* MarkdownUI */,
-				001000032 /* HighlightedTextEditor */,
 			);
 			productName = MarkyMcMarkface;
 			productReference = 001000100 /* MarkyMcMarkface.app */;
@@ -171,7 +165,6 @@
 			mainGroup = 001000300;
 			packageReferences = (
 				001000700 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
-				001000701 /* XCRemoteSwiftPackageReference "HighlightedTextEditor" */,
 			);
 			productRefGroup = 001000302 /* Products */;
 			projectDirPath = "";
@@ -210,7 +203,6 @@
 				001000021 /* PreviewView.swift in Sources */,
 				001000023 /* SplitEditorView.swift in Sources */,
 				001000025 /* MainEditorView.swift in Sources */,
-				001000027 /* MarkdownHighlighting.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -421,14 +413,6 @@
 				minimumVersion = 2.4.0;
 			};
 		};
-		001000701 /* XCRemoteSwiftPackageReference "HighlightedTextEditor" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/kyle-n/HighlightedTextEditor";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.1.0;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -436,11 +420,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 001000700 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
 			productName = MarkdownUI;
-		};
-		001000032 /* HighlightedTextEditor */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 001000701 /* XCRemoteSwiftPackageReference "HighlightedTextEditor" */;
-			productName = HighlightedTextEditor;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

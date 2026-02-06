@@ -10,6 +10,9 @@ struct SettingsView: View {
                     HStack {
                         Text("Font Size: \(Int(appState.fontSize))")
                         Slider(value: $appState.fontSize, in: 10...32, step: 1)
+                            .onChange(of: appState.fontSize) { _, _ in
+                                appState.persistPreferences()
+                            }
                     }
                 }
 
@@ -18,6 +21,9 @@ struct SettingsView: View {
                         Text("Editor Only").tag(ViewMode.editorOnly)
                         Text("Split View").tag(ViewMode.split)
                         Text("Preview Only").tag(ViewMode.previewOnly)
+                    }
+                    .onChange(of: appState.viewMode) { _, _ in
+                        appState.persistPreferences()
                     }
                 }
             }

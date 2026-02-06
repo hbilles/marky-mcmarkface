@@ -18,7 +18,14 @@ struct MarkdownDocument: Identifiable, Codable, Hashable {
     }
 
     var fileName: String {
-        return "\(title).md"
+        let sanitized = title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+            .replacingOccurrences(of: "\0", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let safeName = sanitized.isEmpty ? "Untitled" : sanitized
+        return "\(safeName).md"
     }
 
     mutating func updateContent(_ newContent: String) {

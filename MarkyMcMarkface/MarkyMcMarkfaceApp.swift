@@ -33,16 +33,19 @@ struct MarkyMcMarkfaceApp: App {
             CommandMenu("View") {
                 Button("Editor Only") {
                     appState.viewMode = .editorOnly
+                    appState.persistPreferences()
                 }
                 .keyboardShortcut("1", modifiers: .command)
 
                 Button("Split View") {
                     appState.viewMode = .split
+                    appState.persistPreferences()
                 }
                 .keyboardShortcut("2", modifiers: .command)
 
                 Button("Preview Only") {
                     appState.viewMode = .previewOnly
+                    appState.persistPreferences()
                 }
                 .keyboardShortcut("3", modifiers: .command)
 

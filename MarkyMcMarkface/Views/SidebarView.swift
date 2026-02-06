@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SidebarView: View {
     @EnvironmentObject var appState: AppState
@@ -112,6 +113,27 @@ struct SidebarView: View {
                 .help("New Folder (⇧⌘N)")
 
                 Spacer()
+
+                Menu {
+                    ForEach(SortOrder.allCases) { order in
+                        Button(action: {
+                            appState.sortOrder = order
+                            appState.persistPreferences()
+                        }) {
+                            HStack {
+                                Text(order.rawValue)
+                                if appState.sortOrder == order {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 20)
+                .help("Sort Documents")
             }
             .padding(8)
         }
@@ -121,9 +143,7 @@ struct SidebarView: View {
                 isPresented: $isShowingNewFolderDialog
             ) {
                 if !newFolderName.isEmpty {
-                    let folder = Folder(name: newFolderName)
-                    appState.folders.append(folder)
-                    DocumentManager.shared.saveFolder(folder)
+                    appState.createNewFolder(name: newFolderName)
                 }
                 newFolderName = ""
             }
@@ -169,6 +189,10 @@ struct SidebarView: View {
                     appState.moveDocument(doc.id, to: folder.id)
                 }
             }
+        }
+
+        Button("Reveal in Finder") {
+            revealInFinder(doc)
         }
 
         Divider()
@@ -223,6 +247,14 @@ struct SidebarView: View {
     private func cancelRename() {
         editingItemID = nil
         editingName = ""
+    }
+
+    private func revealInFinder(_ doc: MarkdownDocument) {
+        let manager = DocumentManager.shared
+        let folder = appState.folders.first { $0.id == doc.folderID }
+        let dir = folder.map { manager.appDirectory.appendingPathComponent($0.name) } ?? manager.appDirectory
+        let fileURL = dir.appendingPathComponent(doc.fileName)
+        NSWorkspace.shared.activateFileViewerSelecting([fileURL])
     }
 }
 

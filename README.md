@@ -5,7 +5,8 @@ A native macOS Markdown editor and reader built with SwiftUI.
 ## Features
 
 - **GitHub Flavored Markdown (GFM) Support**: Full support for GFM syntax including tables, task lists, strikethrough, and code blocks
-- **Syntax Highlighting**: Real-time color-coding of Markdown elements in the editor
+- **Syntax Highlighting**: Real-time color-coding of Markdown elements in the editor (bold, italic, headings, code, links, and more)
+- **Formatting Toolbar**: Quick-access buttons for common Markdown formatting (bold, italic, headings, code, links, lists)
 - **Multiple View Modes**:
   - Editor Only: Focus on writing
   - Split View: Side-by-side editing and preview with synchronized scrolling
@@ -14,6 +15,9 @@ A native macOS Markdown editor and reader built with SwiftUI.
 - **Font Size Control**: Easily zoom in/out with keyboard shortcuts or toolbar controls
 - **Dark/Light Mode**: Automatic theme adaptation based on system preferences
 - **Auto-Save**: Documents are automatically saved as you type
+- **Document Statistics**: Live word, character, and line counts
+- **Document Sorting**: Sort by name, creation date, or modification date
+- **Preference Persistence**: Font size, view mode, and sort order are remembered across sessions
 
 ## Requirements
 
@@ -66,7 +70,6 @@ Each document is saved as a standard `.md` file, so you can easily access and ed
 ## Dependencies
 
 - [MarkdownUI](https://github.com/gonzalezreal/swift-markdown-ui) - For rendering Markdown content
-- [HighlightedTextEditor](https://github.com/kyle-n/HighlightedTextEditor) - For syntax-highlighted text editing
 
 ## License
 
@@ -75,4 +78,4 @@ This project is for personal use only.
 ## Acknowledgments
 
 - Built with SwiftUI and AppKit
-- Powered by the excellent MarkdownUI and HighlightedTextEditor libraries
+- Powered by the excellent MarkdownUI library

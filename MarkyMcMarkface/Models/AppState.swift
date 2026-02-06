@@ -18,6 +18,14 @@ enum ViewMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum SortOrder: String, CaseIterable, Identifiable {
+    case title = "Name"
+    case createdAt = "Date Created"
+    case modifiedAt = "Date Modified"
+
+    var id: String { rawValue }
+}
+
 @MainActor
 class AppState: ObservableObject {
     @Published var documents: [MarkdownDocument] = []
@@ -29,6 +37,8 @@ class AppState: ObservableObject {
     @Published var isShowingNewFolderDialog = false
     @Published var isShowingRenameDialog = false
     @Published var searchText: String = ""
+    @Published var errorMessage: String?
+    @Published var sortOrder: SortOrder = .modifiedAt
 
     private let documentManager = DocumentManager.shared
     private var cancellables = Set<AnyCancellable>()
@@ -50,12 +60,26 @@ class AppState: ObservableObject {
     }
 
     var filteredDocuments: [MarkdownDocument] {
+        let filtered: [MarkdownDocument]
         if searchText.isEmpty {
-            return documents
+            filtered = documents
+        } else {
+            filtered = documents.filter { doc in
+                doc.title.localizedCaseInsensitiveContains(searchText) ||
+                doc.content.localizedCaseInsensitiveContains(searchText)
+            }
         }
-        return documents.filter { doc in
-            doc.title.localizedCaseInsensitiveContains(searchText) ||
-            doc.content.localizedCaseInsensitiveContains(searchText)
+        return filtered.sorted(by: sortComparator)
+    }
+
+    private var sortComparator: (MarkdownDocument, MarkdownDocument) -> Bool {
+        switch sortOrder {
+        case .title:
+            return { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .createdAt:
+            return { $0.createdAt > $1.createdAt }
+        case .modifiedAt:
+            return { $0.modifiedAt > $1.modifiedAt }
         }
     }
 
@@ -68,8 +92,48 @@ class AppState: ObservableObject {
     }
 
     init() {
+        restorePreferences()
         loadDocuments()
     }
+
+    // MARK: - Preference Persistence
+
+    private func restorePreferences() {
+        let defaults = UserDefaults.standard
+        if let savedFontSize = defaults.object(forKey: "fontSize") as? CGFloat {
+            fontSize = savedFontSize
+        }
+        if let savedViewMode = defaults.string(forKey: "viewMode"),
+           let mode = ViewMode(rawValue: savedViewMode) {
+            viewMode = mode
+        }
+        if let savedSortOrder = defaults.string(forKey: "sortOrder"),
+           let order = SortOrder(rawValue: savedSortOrder) {
+            sortOrder = order
+        }
+        if let savedDocID = defaults.string(forKey: "selectedDocumentID"),
+           let uuid = UUID(uuidString: savedDocID) {
+            selectedDocumentID = uuid
+        }
+    }
+
+    func persistPreferences() {
+        let defaults = UserDefaults.standard
+        defaults.set(fontSize, forKey: "fontSize")
+        defaults.set(viewMode.rawValue, forKey: "viewMode")
+        defaults.set(sortOrder.rawValue, forKey: "sortOrder")
+        if let docID = selectedDocumentID {
+            defaults.set(docID.uuidString, forKey: "selectedDocumentID")
+        }
+    }
+
+    // MARK: - Error Handling
+
+    private func handleError(_ error: Error) {
+        errorMessage = error.localizedDescription
+    }
+
+    // MARK: - Document Operations
 
     func loadDocuments() {
         folders = documentManager.loadFolders()
@@ -82,8 +146,8 @@ class AppState: ObservableObject {
             saveCurrentDocument()
         }
 
-        // Select first document if none selected
-        if selectedDocumentID == nil {
+        // Select first document if none selected, or verify persisted selection still exists
+        if selectedDocumentID == nil || !documents.contains(where: { $0.id == selectedDocumentID }) {
             selectedDocumentID = documents.first?.id
         }
     }
@@ -92,19 +156,31 @@ class AppState: ObservableObject {
         let newDoc = MarkdownDocument(folderID: folderID ?? selectedFolderID)
         documents.append(newDoc)
         selectedDocumentID = newDoc.id
-        documentManager.saveDocument(newDoc)
+        do {
+            try documentManager.saveDocument(newDoc)
+        } catch {
+            handleError(error)
+        }
     }
 
-    func createNewFolder() {
-        let newFolder = Folder()
+    func createNewFolder(name: String = "New Folder") {
+        let newFolder = Folder(name: name)
         folders.append(newFolder)
         selectedFolderID = newFolder.id
-        documentManager.saveFolder(newFolder)
+        do {
+            try documentManager.saveFolder(newFolder)
+        } catch {
+            handleError(error)
+        }
     }
 
     func saveCurrentDocument() {
         guard let doc = selectedDocument else { return }
-        documentManager.saveDocument(doc)
+        do {
+            try documentManager.saveDocument(doc)
+        } catch {
+            handleError(error)
+        }
     }
 
     func updateDocumentContent(_ content: String) {
@@ -117,20 +193,32 @@ class AppState: ObservableObject {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return }
         let oldDoc = documents[index]
         documents[index].rename(to: newTitle)
-        documentManager.renameDocument(oldDoc, to: newTitle)
+        do {
+            try documentManager.renameDocument(oldDoc, to: newTitle)
+        } catch {
+            handleError(error)
+        }
     }
 
     func renameFolder(_ id: UUID, to newName: String) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
         let oldFolder = folders[index]
         folders[index].rename(to: newName)
-        documentManager.renameFolder(oldFolder, to: newName)
+        do {
+            try documentManager.renameFolder(oldFolder, to: newName)
+        } catch {
+            handleError(error)
+        }
     }
 
     func deleteDocument(_ id: UUID) {
         guard let doc = documents.first(where: { $0.id == id }) else { return }
         documents.removeAll { $0.id == id }
-        documentManager.deleteDocument(doc)
+        do {
+            try documentManager.deleteDocument(doc)
+        } catch {
+            handleError(error)
+        }
 
         if selectedDocumentID == id {
             selectedDocumentID = documents.first?.id
@@ -146,7 +234,11 @@ class AppState: ObservableObject {
         }
 
         folders.removeAll { $0.id == id }
-        documentManager.deleteFolder(folder)
+        do {
+            try documentManager.deleteFolder(folder)
+        } catch {
+            handleError(error)
+        }
 
         if selectedFolderID == id {
             selectedFolderID = nil
@@ -155,21 +247,29 @@ class AppState: ObservableObject {
 
     func moveDocument(_ docID: UUID, to folderID: UUID?) {
         guard let index = documents.firstIndex(where: { $0.id == docID }) else { return }
+        let oldFolderID = documents[index].folderID
         documents[index].folderID = folderID
-        documentManager.saveDocument(documents[index])
+        do {
+            try documentManager.moveDocument(documents[index], from: oldFolderID, to: folderID)
+        } catch {
+            handleError(error)
+        }
     }
 
     // MARK: - Font Size Controls
 
     func increaseFontSize() {
         fontSize = min(fontSize + 2, Self.maxFontSize)
+        persistPreferences()
     }
 
     func decreaseFontSize() {
         fontSize = max(fontSize - 2, Self.minFontSize)
+        persistPreferences()
     }
 
     func resetFontSize() {
         fontSize = Self.defaultFontSize
+        persistPreferences()
     }
 }
