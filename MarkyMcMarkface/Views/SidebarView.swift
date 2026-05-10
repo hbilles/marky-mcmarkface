@@ -251,9 +251,7 @@ struct SidebarView: View {
 
     private func revealInFinder(_ doc: MarkdownDocument) {
         let manager = DocumentManager.shared
-        let folder = appState.folders.first { $0.id == doc.folderID }
-        let dir = folder.map { manager.appDirectory.appendingPathComponent($0.name) } ?? manager.appDirectory
-        let fileURL = dir.appendingPathComponent(doc.fileName)
+        let fileURL = manager.documentURL(for: doc, folders: appState.folders)
         NSWorkspace.shared.activateFileViewerSelecting([fileURL])
     }
 }
@@ -274,7 +272,11 @@ struct DocumentRow: View {
 
             if isEditing {
                 TextField("Name", text: $editingName, onCommit: onCommitRename)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .padding(4)
+                    .background(Color(nsColor: .textBackgroundColor))
+                    .foregroundColor(Color(nsColor: .textColor))
+                    .cornerRadius(4)
                     .onExitCommand(perform: onCancelRename)
             } else {
                 Text(document.title)
@@ -303,7 +305,11 @@ struct FolderHeader: View {
 
             if isEditing {
                 TextField("Name", text: $editingName, onCommit: onCommitRename)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(.plain)
+                    .padding(4)
+                    .background(Color(nsColor: .textBackgroundColor))
+                    .foregroundColor(Color(nsColor: .textColor))
+                    .cornerRadius(4)
                     .onExitCommand(perform: onCancelRename)
             } else {
                 Text(folder.name)

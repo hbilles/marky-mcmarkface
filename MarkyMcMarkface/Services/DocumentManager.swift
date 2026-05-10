@@ -32,8 +32,12 @@ class DocumentManager {
     private let fileManager = FileManager.default
     private let appFolderName = "Marky McMarkface"
     private let metadataFileName = ".metadata.json"
+    private let appDirectoryOverride: URL?
 
     var appDirectory: URL {
+        if let appDirectoryOverride {
+            return appDirectoryOverride
+        }
         guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
             // Fallback to a temporary directory -- callers should handle errors
             return fileManager.temporaryDirectory.appendingPathComponent(appFolderName)
@@ -41,7 +45,8 @@ class DocumentManager {
         return documentsURL.appendingPathComponent(appFolderName)
     }
 
-    private init() {
+    init(appDirectory: URL? = nil) {
+        self.appDirectoryOverride = appDirectory
         try? createAppDirectoryIfNeeded()
     }
 
@@ -57,15 +62,57 @@ class DocumentManager {
         }
     }
 
-    private func folderURL(for folder: Folder) -> URL {
-        appDirectory.appendingPathComponent(folder.name)
+    private static func sanitizedFileComponent(_ value: String, fallback: String) -> String {
+        let sanitized = value
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+            .replacingOccurrences(of: "\\", with: "-")
+            .replacingOccurrences(of: "\0", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if sanitized.isEmpty || sanitized == "." || sanitized == ".." {
+            return fallback
+        }
+        return sanitized
     }
 
-    private func documentURL(for document: MarkdownDocument, in folder: Folder? = nil) -> URL {
-        if let folder = folder {
-            return folderURL(for: folder).appendingPathComponent(document.fileName)
+    private static func storageFileName(for document: MarkdownDocument) -> String {
+        let safeTitle = sanitizedFileComponent(document.title, fallback: "Untitled")
+        return "\(safeTitle)-\(document.id.uuidString).md"
+    }
+
+    private static func storageDirectoryName(for folder: Folder) -> String {
+        let safeName = sanitizedFileComponent(folder.name, fallback: "Folder")
+        return "\(safeName)-\(folder.id.uuidString)"
+    }
+
+    private func folderURL(for folderMeta: FolderMetadata) -> URL {
+        appDirectory.appendingPathComponent(folderMeta.directoryName ?? folderMeta.id.uuidString)
+    }
+
+    private func folderURL(for folder: Folder) -> URL {
+        let metadata = loadMetadata()
+        if let folderMeta = metadata.folders.first(where: { $0.id == folder.id }) {
+            return folderURL(for: folderMeta)
         }
-        return appDirectory.appendingPathComponent(document.fileName)
+        return appDirectory.appendingPathComponent(Self.storageDirectoryName(for: folder))
+    }
+
+    func documentURL(for document: MarkdownDocument, folders: [Folder] = []) -> URL {
+        let metadata = loadMetadata()
+        let folder = folders.first { $0.id == document.folderID }
+        let folderMeta = metadata.folders.first { $0.id == document.folderID }
+        let directory: URL
+        if let folderMeta {
+            directory = folderURL(for: folderMeta)
+        } else if let folder {
+            directory = folderURL(for: folder)
+        } else {
+            directory = appDirectory
+        }
+        let fileName = metadata.documents.first(where: { $0.id == document.id })?.fileName
+            ?? Self.storageFileName(for: document)
+        return directory.appendingPathComponent(fileName)
     }
 
     // MARK: - Metadata Management
@@ -81,6 +128,7 @@ class DocumentManager {
         var folderID: UUID?
         var createdAt: Date
         var modifiedAt: Date
+        var fileName: String?
     }
 
     private struct FolderMetadata: Codable {
@@ -88,6 +136,7 @@ class DocumentManager {
         var name: String
         var createdAt: Date
         var modifiedAt: Date
+        var directoryName: String?
     }
 
     private var metadataURL: URL {
@@ -115,45 +164,139 @@ class DocumentManager {
     // MARK: - Document Operations
 
     func loadDocuments() -> [MarkdownDocument] {
-        let metadata = loadMetadata()
+        var metadata = loadMetadata()
         var documents: [MarkdownDocument] = []
+        var metadataChanged = false
 
-        for docMeta in metadata.documents {
-            let folder = metadata.folders.first { $0.id == docMeta.folderID }
-            let folderDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
-            let fileURL = folderDir.appendingPathComponent("\(docMeta.title).md")
+        migrateFolderStorageIfNeeded(&metadata, changed: &metadataChanged)
 
-            if let content = try? String(contentsOf: fileURL, encoding: .utf8) {
+        for index in metadata.documents.indices {
+            if metadata.documents[index].fileName == nil {
+                metadata.documents[index].fileName = "\(metadata.documents[index].id.uuidString).md"
+                metadataChanged = true
+            }
+
+            if let fileURL = resolveDocumentURL(for: metadata.documents[index], metadata: metadata, changed: &metadataChanged),
+               let content = try? String(contentsOf: fileURL, encoding: .utf8) {
                 var doc = MarkdownDocument(
-                    id: docMeta.id,
-                    title: docMeta.title,
+                    id: metadata.documents[index].id,
+                    title: metadata.documents[index].title,
                     content: content,
-                    folderID: docMeta.folderID
+                    folderID: metadata.documents[index].folderID
                 )
-                doc.createdAt = docMeta.createdAt
-                doc.modifiedAt = docMeta.modifiedAt
+                doc.createdAt = metadata.documents[index].createdAt
+                doc.modifiedAt = metadata.documents[index].modifiedAt
                 documents.append(doc)
             }
         }
 
         // Also scan for any .md files not in metadata
-        scanForNewDocuments(&documents, in: appDirectory, folderID: nil, metadata: metadata)
+        scanForNewDocuments(&documents, metadata: &metadata, changed: &metadataChanged)
+
+        if metadataChanged {
+            try? saveMetadata(metadata)
+        }
 
         return documents
     }
 
-    private func scanForNewDocuments(_ documents: inout [MarkdownDocument], in directory: URL, folderID: UUID?, metadata: Metadata) {
+    private func resolveDocumentURL(for document: DocumentMetadata, metadata: Metadata, changed: inout Bool) -> URL? {
+        let targetDir = directoryURL(for: document.folderID, metadata: metadata)
+        let canonicalURL = targetDir.appendingPathComponent(document.fileName ?? "\(document.id.uuidString).md")
+
+        if fileManager.fileExists(atPath: canonicalURL.path) {
+            return canonicalURL
+        }
+
+        for legacyURL in legacyDocumentURLs(for: document, metadata: metadata) where fileManager.fileExists(atPath: legacyURL.path) {
+            do {
+                try createDirectoryIfNeeded(targetDir)
+                try fileManager.moveItem(at: legacyURL, to: canonicalURL)
+                changed = true
+                return canonicalURL
+            } catch {
+                return legacyURL
+            }
+        }
+
+        return nil
+    }
+
+    private func legacyDocumentURLs(for document: DocumentMetadata, metadata: Metadata) -> [URL] {
+        let folder = metadata.folders.first { $0.id == document.folderID }
+        let directories = [
+            folder.map { appDirectory.appendingPathComponent($0.name) },
+            Optional(directoryURL(for: document.folderID, metadata: metadata))
+        ].compactMap { $0 }
+
+        let rawFileName = "\(document.title).md"
+        let sanitizedTitle = Self.sanitizedFileComponent(document.title, fallback: "Untitled")
+        let sanitizedFileName = "\(sanitizedTitle).md"
+
+        return directories.flatMap { directory in
+            [
+                directory.appendingPathComponent(rawFileName),
+                directory.appendingPathComponent(sanitizedFileName)
+            ]
+        }
+    }
+
+    private func directoryURL(for folderID: UUID?, metadata: Metadata) -> URL {
+        guard let folderID,
+              let folder = metadata.folders.first(where: { $0.id == folderID }) else {
+            return appDirectory
+        }
+        return folderURL(for: folder)
+    }
+
+    private func createDirectoryIfNeeded(_ directory: URL) throws {
+        if !fileManager.fileExists(atPath: directory.path) {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+    }
+
+    private func migrateFolderStorageIfNeeded(_ metadata: inout Metadata, changed: inout Bool) {
+        for index in metadata.folders.indices {
+            if metadata.folders[index].directoryName == nil {
+                let folder = Folder(id: metadata.folders[index].id, name: metadata.folders[index].name)
+                metadata.folders[index].directoryName = Self.storageDirectoryName(for: folder)
+                changed = true
+            }
+        }
+    }
+
+    private func scanForNewDocuments(_ documents: inout [MarkdownDocument], metadata: inout Metadata, changed: inout Bool) {
+        scanForNewDocuments(&documents, in: appDirectory, folderID: nil, metadata: &metadata, changed: &changed)
+        for folder in metadata.folders {
+            scanForNewDocuments(&documents, in: folderURL(for: folder), folderID: folder.id, metadata: &metadata, changed: &changed)
+        }
+    }
+
+    private func scanForNewDocuments(_ documents: inout [MarkdownDocument], in directory: URL, folderID: UUID?, metadata: inout Metadata, changed: inout Bool) {
         guard let files = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
 
         for file in files where file.pathExtension == "md" {
-            let title = file.deletingPathExtension().lastPathComponent
-            let existingDoc = metadata.documents.first { $0.title == title && $0.folderID == folderID }
+            let knownFile = metadata.documents.contains { meta in
+                meta.fileName == file.lastPathComponent &&
+                    (meta.folderID == folderID || (meta.folderID == nil && folderID == nil))
+            }
+            guard !knownFile else { continue }
 
-            if existingDoc == nil {
-                if let content = try? String(contentsOf: file, encoding: .utf8) {
-                    let doc = MarkdownDocument(title: title, content: content, folderID: folderID)
-                    documents.append(doc)
-                }
+            let title = file.deletingPathExtension().lastPathComponent
+            if let content = try? String(contentsOf: file, encoding: .utf8) {
+                var doc = MarkdownDocument(title: title, content: content, folderID: folderID)
+                doc.createdAt = (try? file.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? doc.createdAt
+                doc.modifiedAt = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? doc.modifiedAt
+                documents.append(doc)
+                metadata.documents.append(DocumentMetadata(
+                    id: doc.id,
+                    title: doc.title,
+                    folderID: doc.folderID,
+                    createdAt: doc.createdAt,
+                    modifiedAt: doc.modifiedAt,
+                    fileName: file.lastPathComponent
+                ))
+                changed = true
             }
         }
     }
@@ -161,12 +304,11 @@ class DocumentManager {
     func saveDocument(_ document: MarkdownDocument) throws {
         var metadata = loadMetadata()
 
-        // Get folder if exists
         let folder = metadata.folders.first { $0.id == document.folderID }
-        let targetDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
+        let targetDir = folder.map { folderURL(for: $0) } ?? appDirectory
 
         // Create folder directory if needed
-        if folder != nil && !fileManager.fileExists(atPath: targetDir.path) {
+        if !fileManager.fileExists(atPath: targetDir.path) {
             do {
                 try fileManager.createDirectory(at: targetDir, withIntermediateDirectories: true)
             } catch {
@@ -175,7 +317,9 @@ class DocumentManager {
         }
 
         // Save the markdown file
-        let fileURL = targetDir.appendingPathComponent(document.fileName)
+        let fileName = metadata.documents.first(where: { $0.id == document.id })?.fileName
+            ?? Self.storageFileName(for: document)
+        let fileURL = targetDir.appendingPathComponent(fileName)
         do {
             try document.content.write(to: fileURL, atomically: true, encoding: .utf8)
         } catch {
@@ -189,7 +333,8 @@ class DocumentManager {
                 title: document.title,
                 folderID: document.folderID,
                 createdAt: document.createdAt,
-                modifiedAt: document.modifiedAt
+                modifiedAt: document.modifiedAt,
+                fileName: fileName
             )
         } else {
             metadata.documents.append(DocumentMetadata(
@@ -197,7 +342,8 @@ class DocumentManager {
                 title: document.title,
                 folderID: document.folderID,
                 createdAt: document.createdAt,
-                modifiedAt: document.modifiedAt
+                modifiedAt: document.modifiedAt,
+                fileName: fileName
             ))
         }
 
@@ -206,19 +352,6 @@ class DocumentManager {
 
     func renameDocument(_ document: MarkdownDocument, to newTitle: String) throws {
         var metadata = loadMetadata()
-        let folder = metadata.folders.first { $0.id == document.folderID }
-        let targetDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
-
-        let oldURL = targetDir.appendingPathComponent(document.fileName)
-        let newURL = targetDir.appendingPathComponent("\(newTitle).md")
-
-        do {
-            try fileManager.moveItem(at: oldURL, to: newURL)
-        } catch {
-            throw DocumentError.renameFailed(error.localizedDescription)
-        }
-
-        // Update metadata
         if let index = metadata.documents.firstIndex(where: { $0.id == document.id }) {
             metadata.documents[index].title = newTitle
             metadata.documents[index].modifiedAt = Date()
@@ -227,39 +360,49 @@ class DocumentManager {
     }
 
     func moveDocument(_ document: MarkdownDocument, from oldFolderID: UUID?, to newFolderID: UUID?) throws {
-        let metadata = loadMetadata()
+        var metadata = loadMetadata()
+        var metadataChanged = false
+        migrateFolderStorageIfNeeded(&metadata, changed: &metadataChanged)
 
         // Resolve old location
-        let oldFolder = metadata.folders.first { $0.id == oldFolderID }
-        let oldDir = oldFolder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
-        let oldURL = oldDir.appendingPathComponent(document.fileName)
-
-        // Save to new location (this also updates metadata)
-        var movedDoc = document
-        movedDoc.folderID = newFolderID
-        try saveDocument(movedDoc)
-
-        // Delete old file if it's in a different location
-        let newFolder = metadata.folders.first { $0.id == newFolderID }
-        let newDir = newFolder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
-        let newURL = newDir.appendingPathComponent(document.fileName)
-
-        if oldURL != newURL {
-            try? fileManager.removeItem(at: oldURL)
+        guard let index = metadata.documents.firstIndex(where: { $0.id == document.id }) else {
+            try saveDocument(document)
+            return
         }
+        let fileName = metadata.documents[index].fileName ?? Self.storageFileName(for: document)
+        let oldURL = directoryURL(for: oldFolderID, metadata: metadata).appendingPathComponent(fileName)
+        let newURL = directoryURL(for: newFolderID, metadata: metadata).appendingPathComponent(fileName)
+
+        if oldURL != newURL, fileManager.fileExists(atPath: oldURL.path) {
+            do {
+                try createDirectoryIfNeeded(newURL.deletingLastPathComponent())
+                if fileManager.fileExists(atPath: newURL.path) {
+                    throw DocumentError.renameFailed("A file already exists at the destination.")
+                }
+                try fileManager.moveItem(at: oldURL, to: newURL)
+            } catch {
+                throw DocumentError.renameFailed(error.localizedDescription)
+            }
+        }
+
+        metadata.documents[index].folderID = newFolderID
+        metadata.documents[index].modifiedAt = document.modifiedAt
+        metadata.documents[index].fileName = fileName
+        try saveMetadata(metadata)
     }
 
     func deleteDocument(_ document: MarkdownDocument) throws {
         var metadata = loadMetadata()
-        let folder = metadata.folders.first { $0.id == document.folderID }
-        let targetDir = folder.map { appDirectory.appendingPathComponent($0.name) } ?? appDirectory
+        let fileName = metadata.documents.first(where: { $0.id == document.id })?.fileName
+            ?? Self.storageFileName(for: document)
+        let fileURL = directoryURL(for: document.folderID, metadata: metadata).appendingPathComponent(fileName)
 
-        let fileURL = targetDir.appendingPathComponent(document.fileName)
-
-        do {
-            try fileManager.removeItem(at: fileURL)
-        } catch {
-            throw DocumentError.deleteFailed(error.localizedDescription)
+        if fileManager.fileExists(atPath: fileURL.path) {
+            do {
+                try fileManager.removeItem(at: fileURL)
+            } catch {
+                throw DocumentError.deleteFailed(error.localizedDescription)
+            }
         }
 
         metadata.documents.removeAll { $0.id == document.id }
@@ -280,7 +423,9 @@ class DocumentManager {
 
     func saveFolder(_ folder: Folder) throws {
         var metadata = loadMetadata()
-        let folderDir = appDirectory.appendingPathComponent(folder.name)
+        let directoryName = metadata.folders.first(where: { $0.id == folder.id })?.directoryName
+            ?? Self.storageDirectoryName(for: folder)
+        let folderDir = appDirectory.appendingPathComponent(directoryName)
 
         // Create folder directory
         if !fileManager.fileExists(atPath: folderDir.path) {
@@ -297,14 +442,16 @@ class DocumentManager {
                 id: folder.id,
                 name: folder.name,
                 createdAt: folder.createdAt,
-                modifiedAt: folder.modifiedAt
+                modifiedAt: folder.modifiedAt,
+                directoryName: directoryName
             )
         } else {
             metadata.folders.append(FolderMetadata(
                 id: folder.id,
                 name: folder.name,
                 createdAt: folder.createdAt,
-                modifiedAt: folder.modifiedAt
+                modifiedAt: folder.modifiedAt,
+                directoryName: directoryName
             ))
         }
 
@@ -313,16 +460,6 @@ class DocumentManager {
 
     func renameFolder(_ folder: Folder, to newName: String) throws {
         var metadata = loadMetadata()
-        let oldURL = appDirectory.appendingPathComponent(folder.name)
-        let newURL = appDirectory.appendingPathComponent(newName)
-
-        do {
-            try fileManager.moveItem(at: oldURL, to: newURL)
-        } catch {
-            throw DocumentError.renameFailed(error.localizedDescription)
-        }
-
-        // Update metadata
         if let index = metadata.folders.firstIndex(where: { $0.id == folder.id }) {
             metadata.folders[index].name = newName
             metadata.folders[index].modifiedAt = Date()
@@ -332,25 +469,32 @@ class DocumentManager {
 
     func deleteFolder(_ folder: Folder) throws {
         var metadata = loadMetadata()
-        let folderDir = appDirectory.appendingPathComponent(folder.name)
+        guard let folderMeta = metadata.folders.first(where: { $0.id == folder.id }) else { return }
+        let folderDir = folderURL(for: folderMeta)
 
-        // Move any documents to root before deleting
-        if let contents = try? fileManager.contentsOfDirectory(at: folderDir, includingPropertiesForKeys: nil) {
-            for file in contents where file.pathExtension == "md" {
-                let destURL = appDirectory.appendingPathComponent(file.lastPathComponent)
-                try? fileManager.moveItem(at: file, to: destURL)
+        for index in metadata.documents.indices where metadata.documents[index].folderID == folder.id {
+            let fileName = metadata.documents[index].fileName ?? "\(metadata.documents[index].id.uuidString).md"
+            let sourceURL = folderDir.appendingPathComponent(fileName)
+            let destURL = appDirectory.appendingPathComponent(fileName)
+            if fileManager.fileExists(atPath: sourceURL.path) {
+                do {
+                    if fileManager.fileExists(atPath: destURL.path) {
+                        throw DocumentError.renameFailed("A file already exists at the destination.")
+                    }
+                    try fileManager.moveItem(at: sourceURL, to: destURL)
+                } catch {
+                    throw DocumentError.renameFailed(error.localizedDescription)
+                }
             }
+            metadata.documents[index].folderID = nil
         }
 
-        // Update metadata for documents that belonged to this folder
-        for i in metadata.documents.indices where metadata.documents[i].folderID == folder.id {
-            metadata.documents[i].folderID = nil
-        }
-
-        do {
-            try fileManager.removeItem(at: folderDir)
-        } catch {
-            throw DocumentError.deleteFailed(error.localizedDescription)
+        if fileManager.fileExists(atPath: folderDir.path) {
+            do {
+                try fileManager.removeItem(at: folderDir)
+            } catch {
+                throw DocumentError.deleteFailed(error.localizedDescription)
+            }
         }
 
         metadata.folders.removeAll { $0.id == folder.id }

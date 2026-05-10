@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "MarkyMcMarkface",
     platforms: [
-        .macOS(.v14)
+        .macOS("15.0")
     ],
     products: [
         .executable(name: "MarkyMcMarkface", targets: ["MarkyMcMarkface"])
@@ -18,7 +18,17 @@ let package = Package(
             dependencies: [
                 .product(name: "MarkdownUI", package: "swift-markdown-ui")
             ],
-            path: "MarkyMcMarkface"
+            path: "MarkyMcMarkface",
+            exclude: [
+                "Assets.xcassets",
+                "Info.plist",
+                "MarkyMcMarkface.entitlements"
+            ]
+        ),
+        .testTarget(
+            name: "MarkyMcMarkfaceTests",
+            dependencies: ["MarkyMcMarkface"],
+            path: "Tests/MarkyMcMarkfaceTests"
         )
     ]
 )

@@ -64,6 +64,8 @@ struct NativeEditorView: NSViewRepresentable {
 
         // Update text if it changed externally
         if textView.string != text {
+            context.coordinator.isExternalUpdate = true
+            context.coordinator.highlightWorkItem?.cancel()
             let selectedRanges = textView.selectedRanges
             textView.string = text
 
@@ -79,6 +81,7 @@ struct NativeEditorView: NSViewRepresentable {
                 textView.selectedRanges = clampedRanges
             }
 
+            context.coordinator.isExternalUpdate = false
             context.coordinator.applyHighlighting(to: textView)
         } else if fontSizeChanged {
             // Font size changed, reapply all formatting
@@ -93,7 +96,8 @@ struct NativeEditorView: NSViewRepresentable {
     class Coordinator: NSObject, NSTextViewDelegate {
         var parent: NativeEditorView
         var currentFontSize: CGFloat = 14
-        var isUpdating = false
+        var isExternalUpdate = false
+        var highlightWorkItem: DispatchWorkItem?
         weak var activeTextView: NSTextView?
         private var formatObserver: NSObjectProtocol?
 
@@ -122,16 +126,17 @@ struct NativeEditorView: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
-            guard !isUpdating else { return }
+            guard !isExternalUpdate else { return }
 
-            isUpdating = true
             parent.text = textView.string
 
-            // Apply highlighting after a brief delay to avoid performance issues while typing
-            DispatchQueue.main.async { [weak self] in
+            // Debounce syntax highlighting to avoid performance issues during rapid typing
+            highlightWorkItem?.cancel()
+            let workItem = DispatchWorkItem { [weak self] in
                 self?.applyHighlighting(to: textView)
-                self?.isUpdating = false
             }
+            highlightWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: workItem)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
@@ -245,7 +250,6 @@ struct NativeEditorView: NSViewRepresentable {
                 }
             }
 
-            isUpdating = true
             textView.insertText(replacement, replacementRange: selectedRange)
             parent.text = textView.string
 
@@ -253,10 +257,12 @@ struct NativeEditorView: NSViewRepresentable {
             let newCursorPosition = selectedRange.location + cursorOffset
             textView.setSelectedRange(NSRange(location: newCursorPosition, length: 0))
 
-            DispatchQueue.main.async { [weak self] in
+            highlightWorkItem?.cancel()
+            let workItem = DispatchWorkItem { [weak self] in
                 self?.applyHighlighting(to: textView)
-                self?.isUpdating = false
             }
+            highlightWorkItem = workItem
+            DispatchQueue.main.async(execute: workItem)
         }
 
         func applyHighlighting(to textView: NSTextView) {
@@ -296,6 +302,15 @@ struct NativeEditorView: NSViewRepresentable {
 
             // Restore selection
             textView.selectedRanges = selectedRanges
+
+            // Force complete layout so the text view's frame reflects the true
+            // content height. Without this, NSLayoutManager's lazy layout can
+            // leave the bottom of the visible area un-rendered in long documents,
+            // causing text to disappear until the user scrolls.
+            if let layoutManager = textView.layoutManager,
+               let textContainer = textView.textContainer {
+                layoutManager.ensureLayout(for: textContainer)
+            }
         }
     }
 }
@@ -323,11 +338,11 @@ struct MarkdownSyntaxRules {
     }()
 
     private static let inlineCodePattern: NSRegularExpression = {
-        try! NSRegularExpression(pattern: "`[^`]+`", options: [])
+        try! NSRegularExpression(pattern: "`[^`\\n]+`", options: [])
     }()
 
     private static let codeBlockPattern: NSRegularExpression = {
-        try! NSRegularExpression(pattern: "```[\\s\\S]*?```", options: [])
+        try! NSRegularExpression(pattern: "^`{3,}[^\\n]*$[\\s\\S]*?^`{3,}\\s*$", options: .anchorsMatchLines)
     }()
 
     private static let linkPattern: NSRegularExpression = {
@@ -384,8 +399,6 @@ struct MarkdownSyntaxRules {
             Rule(pattern: italicPattern, attributes: [.foregroundColor: italicColor, .font: italicFont]),
             // Inline code `code`
             Rule(pattern: inlineCodePattern, attributes: [.foregroundColor: codeColor, .font: baseFont]),
-            // Code blocks ```
-            Rule(pattern: codeBlockPattern, attributes: [.foregroundColor: codeColor, .font: baseFont]),
             // Links [text](url)
             Rule(pattern: linkPattern, attributes: [.foregroundColor: linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue]),
             // Images ![alt](url)
@@ -400,6 +413,8 @@ struct MarkdownSyntaxRules {
             Rule(pattern: taskListPattern, attributes: [.foregroundColor: taskColor]),
             // Strikethrough
             Rule(pattern: strikethroughPattern, attributes: [.strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: blockquoteColor]),
+            // Code blocks ``` (applied last to override other formatting inside code blocks)
+            Rule(pattern: codeBlockPattern, attributes: [.foregroundColor: codeColor, .font: baseFont]),
         ]
     }
 }

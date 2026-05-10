@@ -46,7 +46,8 @@ struct MainEditorView: View {
                         )
                     }
                 }
-                .onChange(of: appState.selectedDocumentID) { _, newID in
+                .onChange(of: appState.selectedDocumentID) { oldID, _ in
+                    savePendingDocument(id: oldID)
                     loadDocument()
                     appState.persistPreferences()
                 }
@@ -77,16 +78,32 @@ struct MainEditorView: View {
     private func autoSaveIfNeeded() {
         // Cancel any previously scheduled auto-save
         autoSaveWorkItem?.cancel()
+        guard let documentID = appState.selectedDocumentID else { return }
+        let contentToSave = documentContent
+        let savedBaseline = lastSavedContent
 
         // Schedule a new debounced auto-save
-        let workItem = DispatchWorkItem { [self] in
-            if documentContent != lastSavedContent {
-                appState.saveCurrentDocument()
-                lastSavedContent = documentContent
+        let workItem = DispatchWorkItem { [self, documentID, contentToSave, savedBaseline] in
+            if contentToSave != savedBaseline {
+                let didSave = appState.saveDocument(id: documentID, content: contentToSave)
+                if didSave && appState.selectedDocumentID == documentID && documentContent == contentToSave {
+                    lastSavedContent = contentToSave
+                }
             }
         }
         autoSaveWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: workItem)
+    }
+
+    private func savePendingDocument(id documentID: UUID?) {
+        autoSaveWorkItem?.cancel()
+        autoSaveWorkItem = nil
+        guard let documentID else { return }
+        if documentContent != lastSavedContent {
+            if appState.saveDocument(id: documentID, content: documentContent) {
+                lastSavedContent = documentContent
+            }
+        }
     }
 }
 

@@ -40,7 +40,8 @@ class AppState: ObservableObject {
     @Published var errorMessage: String?
     @Published var sortOrder: SortOrder = .modifiedAt
 
-    private let documentManager = DocumentManager.shared
+    private let documentManager: DocumentManager
+    private let defaults: UserDefaults
     private var cancellables = Set<AnyCancellable>()
 
     static let minFontSize: CGFloat = 10
@@ -91,7 +92,9 @@ class AppState: ObservableObject {
         documentsInFolder(nil)
     }
 
-    init() {
+    init(documentManager: DocumentManager = .shared, defaults: UserDefaults = .standard) {
+        self.documentManager = documentManager
+        self.defaults = defaults
         restorePreferences()
         loadDocuments()
     }
@@ -99,7 +102,6 @@ class AppState: ObservableObject {
     // MARK: - Preference Persistence
 
     private func restorePreferences() {
-        let defaults = UserDefaults.standard
         if let savedFontSize = defaults.object(forKey: "fontSize") as? CGFloat {
             fontSize = savedFontSize
         }
@@ -118,7 +120,6 @@ class AppState: ObservableObject {
     }
 
     func persistPreferences() {
-        let defaults = UserDefaults.standard
         defaults.set(fontSize, forKey: "fontSize")
         defaults.set(viewMode.rawValue, forKey: "viewMode")
         defaults.set(sortOrder.rawValue, forKey: "sortOrder")
@@ -143,6 +144,7 @@ class AppState: ObservableObject {
         if documents.isEmpty {
             let welcomeDoc = MarkdownDocument.sampleDocument
             documents.append(welcomeDoc)
+            selectedDocumentID = welcomeDoc.id
             saveCurrentDocument()
         }
 
@@ -154,10 +156,10 @@ class AppState: ObservableObject {
 
     func createNewDocument(in folderID: UUID? = nil) {
         let newDoc = MarkdownDocument(folderID: folderID ?? selectedFolderID)
-        documents.append(newDoc)
-        selectedDocumentID = newDoc.id
         do {
             try documentManager.saveDocument(newDoc)
+            documents.append(newDoc)
+            selectedDocumentID = newDoc.id
         } catch {
             handleError(error)
         }
@@ -165,10 +167,10 @@ class AppState: ObservableObject {
 
     func createNewFolder(name: String = "New Folder") {
         let newFolder = Folder(name: name)
-        folders.append(newFolder)
-        selectedFolderID = newFolder.id
         do {
             try documentManager.saveFolder(newFolder)
+            folders.append(newFolder)
+            selectedFolderID = newFolder.id
         } catch {
             handleError(error)
         }
@@ -189,12 +191,27 @@ class AppState: ObservableObject {
         documents[index].updateContent(content)
     }
 
+    @discardableResult
+    func saveDocument(id: UUID, content: String) -> Bool {
+        guard let index = documents.firstIndex(where: { $0.id == id }) else { return false }
+        var document = documents[index]
+        document.updateContent(content)
+        do {
+            try documentManager.saveDocument(document)
+            documents[index] = document
+            return true
+        } catch {
+            handleError(error)
+            return false
+        }
+    }
+
     func renameDocument(_ id: UUID, to newTitle: String) {
         guard let index = documents.firstIndex(where: { $0.id == id }) else { return }
         let oldDoc = documents[index]
-        documents[index].rename(to: newTitle)
         do {
             try documentManager.renameDocument(oldDoc, to: newTitle)
+            documents[index].rename(to: newTitle)
         } catch {
             handleError(error)
         }
@@ -203,9 +220,9 @@ class AppState: ObservableObject {
     func renameFolder(_ id: UUID, to newName: String) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
         let oldFolder = folders[index]
-        folders[index].rename(to: newName)
         do {
             try documentManager.renameFolder(oldFolder, to: newName)
+            folders[index].rename(to: newName)
         } catch {
             handleError(error)
         }
@@ -213,11 +230,12 @@ class AppState: ObservableObject {
 
     func deleteDocument(_ id: UUID) {
         guard let doc = documents.first(where: { $0.id == id }) else { return }
-        documents.removeAll { $0.id == id }
         do {
             try documentManager.deleteDocument(doc)
+            documents.removeAll { $0.id == id }
         } catch {
             handleError(error)
+            return
         }
 
         if selectedDocumentID == id {
@@ -228,16 +246,15 @@ class AppState: ObservableObject {
     func deleteFolder(_ id: UUID) {
         guard let folder = folders.first(where: { $0.id == id }) else { return }
 
-        // Move documents from folder to root
-        for i in documents.indices where documents[i].folderID == id {
-            documents[i].folderID = nil
-        }
-
-        folders.removeAll { $0.id == id }
         do {
             try documentManager.deleteFolder(folder)
+            for i in documents.indices where documents[i].folderID == id {
+                documents[i].folderID = nil
+            }
+            folders.removeAll { $0.id == id }
         } catch {
             handleError(error)
+            return
         }
 
         if selectedFolderID == id {
@@ -248,9 +265,11 @@ class AppState: ObservableObject {
     func moveDocument(_ docID: UUID, to folderID: UUID?) {
         guard let index = documents.firstIndex(where: { $0.id == docID }) else { return }
         let oldFolderID = documents[index].folderID
-        documents[index].folderID = folderID
+        var movedDocument = documents[index]
+        movedDocument.folderID = folderID
         do {
-            try documentManager.moveDocument(documents[index], from: oldFolderID, to: folderID)
+            try documentManager.moveDocument(movedDocument, from: oldFolderID, to: folderID)
+            documents[index] = movedDocument
         } catch {
             handleError(error)
         }
