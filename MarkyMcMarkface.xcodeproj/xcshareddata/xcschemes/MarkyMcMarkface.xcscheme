@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "1520"
+   LastUpgradeVersion = "2640"
    version = "1.7">
    <BuildAction
       parallelizeBuildables = "YES"
@@ -25,23 +25,10 @@
    <TestAction
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
-	      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-	      shouldUseLaunchSchemeArgsEnv = "YES"
-	      shouldAutocreateTestPlan = "YES">
-	      <Testables>
-	         <TestableReference
-	            skipped = "NO"
-	            parallelizable = "YES">
-	            <BuildableReference
-	               BuildableIdentifier = "primary"
-	               BlueprintIdentifier = "001001400"
-	               BuildableName = "MarkyMcMarkfaceTests.xctest"
-	               BlueprintName = "MarkyMcMarkfaceTests"
-	               ReferencedContainer = "container:MarkyMcMarkface.xcodeproj">
-	            </BuildableReference>
-	         </TestableReference>
-	      </Testables>
-	   </TestAction>
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      shouldAutocreateTestPlan = "YES">
+   </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"

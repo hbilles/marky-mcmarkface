@@ -18,29 +18,27 @@
 		001000017 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000018 /* SidebarView.swift */; };
 		001000019 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000020 /* EditorView.swift */; };
 		001000021 /* PreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000022 /* PreviewView.swift */; };
-			001000023 /* SplitEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000024 /* SplitEditorView.swift */; };
-			001000025 /* MainEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000026 /* MainEditorView.swift */; };
-			001000029 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 001000030 /* MarkdownUI */; };
-			001001001 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001001002 /* AppStateTests.swift */; };
-			001001003 /* DocumentManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001001004 /* DocumentManagerTests.swift */; };
-	/* End PBXBuildFile section */
+		001000023 /* SplitEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000024 /* SplitEditorView.swift */; };
+		001000025 /* MainEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001000026 /* MainEditorView.swift */; };
+		001000029 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 001000030 /* MarkdownUI */; };
+		001001001 /* AppStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001001002 /* AppStateTests.swift */; };
+		001001003 /* DocumentManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001001004 /* DocumentManagerTests.swift */; };
+/* End PBXBuildFile section */
 
-	/* Begin PBXContainerItemProxy section */
-			001001005 /* PBXContainerItemProxy */ = {
-				isa = PBXContainerItemProxy;
-				containerPortal = 001000600 /* Project object */;
-				proxyType = 1;
-				remoteGlobalIDString = 001000400;
-				remoteInfo = MarkyMcMarkface;
-			};
-	/* End PBXContainerItemProxy section */
+/* Begin PBXContainerItemProxy section */
+		001001005 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 001000600 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 001000400;
+			remoteInfo = MarkyMcMarkface;
+		};
+/* End PBXContainerItemProxy section */
 
-	/* Begin PBXFileReference section */
-			001000100 /* MarkyMcMarkface.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarkyMcMarkface.app; sourceTree = BUILT_PRODUCTS_DIR; };
-			001001100 /* MarkyMcMarkfaceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarkyMcMarkfaceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-			001000002 /* MarkyMcMarkfaceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkyMcMarkfaceApp.swift; sourceTree = "<group>"; };
-			001000004 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-			001000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* Begin PBXFileReference section */
+		001000002 /* MarkyMcMarkfaceApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkyMcMarkfaceApp.swift; sourceTree = "<group>"; };
+		001000004 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		001000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		001000008 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		001000010 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		001000012 /* MarkdownDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownDocument.swift; sourceTree = "<group>"; };
@@ -49,42 +47,44 @@
 		001000018 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		001000020 /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		001000022 /* PreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewView.swift; sourceTree = "<group>"; };
-			001000024 /* SplitEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitEditorView.swift; sourceTree = "<group>"; };
-			001000026 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
-			001000101 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-			001000102 /* MarkyMcMarkface.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MarkyMcMarkface.entitlements; sourceTree = "<group>"; };
-			001001002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
-			001001004 /* DocumentManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentManagerTests.swift; sourceTree = "<group>"; };
-	/* End PBXFileReference section */
+		001000024 /* SplitEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitEditorView.swift; sourceTree = "<group>"; };
+		001000026 /* MainEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainEditorView.swift; sourceTree = "<group>"; };
+		001000100 /* MarkyMcMarkface.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarkyMcMarkface.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		001000101 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		001000102 /* MarkyMcMarkface.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MarkyMcMarkface.entitlements; sourceTree = "<group>"; };
+		001001002 /* AppStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateTests.swift; sourceTree = "<group>"; };
+		001001004 /* DocumentManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentManagerTests.swift; sourceTree = "<group>"; };
+		001001100 /* MarkyMcMarkfaceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarkyMcMarkfaceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-			001000200 /* Frameworks */ = {
-				isa = PBXFrameworksBuildPhase;
-				buildActionMask = 2147483647;
-				files = (
-					001000029 /* MarkdownUI in Frameworks */,
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-			001001200 /* Frameworks */ = {
-				isa = PBXFrameworksBuildPhase;
-				buildActionMask = 2147483647;
-				files = (
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-	/* End PBXFrameworksBuildPhase section */
+		001000200 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				001000029 /* MarkdownUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		001001200 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		001000300 = {
-				isa = PBXGroup;
-				children = (
-					001000301 /* MarkyMcMarkface */,
-					001001300 /* Tests */,
-					001000302 /* Products */,
-				);
-				sourceTree = "<group>";
-			};
+			isa = PBXGroup;
+			children = (
+				001000301 /* MarkyMcMarkface */,
+				001001300 /* Tests */,
+				001000302 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
 		001000301 /* MarkyMcMarkface */ = {
 			isa = PBXGroup;
 			children = (
@@ -102,13 +102,13 @@
 		};
 		001000302 /* Products */ = {
 			isa = PBXGroup;
-				children = (
-					001000100 /* MarkyMcMarkface.app */,
-					001001100 /* MarkyMcMarkfaceTests.xctest */,
-				);
-				name = Products;
-				sourceTree = "<group>";
-			};
+			children = (
+				001000100 /* MarkyMcMarkface.app */,
+				001001100 /* MarkyMcMarkfaceTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		001000303 /* Models */ = {
 			isa = PBXGroup;
 			children = (
@@ -137,27 +137,27 @@
 			children = (
 				001000016 /* DocumentManager.swift */,
 			);
-				path = Services;
-				sourceTree = "<group>";
-			};
-			001001300 /* Tests */ = {
-				isa = PBXGroup;
-				children = (
-					001001301 /* MarkyMcMarkfaceTests */,
-				);
-				path = Tests;
-				sourceTree = "<group>";
-			};
-			001001301 /* MarkyMcMarkfaceTests */ = {
-				isa = PBXGroup;
-				children = (
-					001001002 /* AppStateTests.swift */,
-					001001004 /* DocumentManagerTests.swift */,
-				);
-				path = MarkyMcMarkfaceTests;
-				sourceTree = "<group>";
-			};
-	/* End PBXGroup section */
+			path = Services;
+			sourceTree = "<group>";
+		};
+		001001300 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				001001301 /* MarkyMcMarkfaceTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		001001301 /* MarkyMcMarkfaceTests */ = {
+			isa = PBXGroup;
+			children = (
+				001001002 /* AppStateTests.swift */,
+				001001004 /* DocumentManagerTests.swift */,
+			);
+			path = MarkyMcMarkfaceTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
 		001000400 /* MarkyMcMarkface */ = {
@@ -177,30 +177,30 @@
 				001000030 /* MarkdownUI */,
 			);
 			productName = MarkyMcMarkface;
-				productReference = 001000100 /* MarkyMcMarkface.app */;
-				productType = "com.apple.product-type.application";
-			};
-			001001400 /* MarkyMcMarkfaceTests */ = {
-				isa = PBXNativeTarget;
-				buildConfigurationList = 001001500 /* Build configuration list for PBXNativeTarget "MarkyMcMarkfaceTests" */;
-				buildPhases = (
-					001001401 /* Sources */,
-					001001200 /* Frameworks */,
-					001001402 /* Resources */,
-				);
-				buildRules = (
-				);
-				dependencies = (
-					001001006 /* PBXTargetDependency */,
-				);
-				name = MarkyMcMarkfaceTests;
-				packageProductDependencies = (
-				);
-				productName = MarkyMcMarkfaceTests;
-				productReference = 001001100 /* MarkyMcMarkfaceTests.xctest */;
-				productType = "com.apple.product-type.bundle.unit-test";
-			};
-	/* End PBXNativeTarget section */
+			productReference = 001000100 /* MarkyMcMarkface.app */;
+			productType = "com.apple.product-type.application";
+		};
+		001001400 /* MarkyMcMarkfaceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 001001500 /* Build configuration list for PBXNativeTarget "MarkyMcMarkfaceTests" */;
+			buildPhases = (
+				001001401 /* Sources */,
+				001001200 /* Frameworks */,
+				001001402 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				001001006 /* PBXTargetDependency */,
+			);
+			name = MarkyMcMarkfaceTests;
+			packageProductDependencies = (
+			);
+			productName = MarkyMcMarkfaceTests;
+			productReference = 001001100 /* MarkyMcMarkfaceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		001000600 /* Project object */ = {
@@ -208,17 +208,17 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1520;
-				LastUpgradeCheck = 1520;
-					TargetAttributes = {
-						001000400 = {
-							CreatedOnToolsVersion = 15.2;
-						};
-						001001400 = {
-							CreatedOnToolsVersion = 15.2;
-							TestTargetID = 001000400;
-						};
+				LastUpgradeCheck = 2640;
+				TargetAttributes = {
+					001000400 = {
+						CreatedOnToolsVersion = 15.2;
+					};
+					001001400 = {
+						CreatedOnToolsVersion = 15.2;
+						TestTargetID = 001000400;
 					};
 				};
+			};
 			buildConfigurationList = 001000601 /* Build configuration list for PBXProject "MarkyMcMarkface" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
@@ -234,12 +234,12 @@
 			productRefGroup = 001000302 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-				targets = (
-					001000400 /* MarkyMcMarkface */,
-					001001400 /* MarkyMcMarkfaceTests */,
-				);
-			};
-	/* End PBXProject section */
+			targets = (
+				001000400 /* MarkyMcMarkface */,
+				001001400 /* MarkyMcMarkfaceTests */,
+			);
+		};
+/* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		001000402 /* Resources */ = {
@@ -247,17 +247,17 @@
 			buildActionMask = 2147483647;
 			files = (
 				001000005 /* Assets.xcassets in Resources */,
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-			001001402 /* Resources */ = {
-				isa = PBXResourcesBuildPhase;
-				buildActionMask = 2147483647;
-				files = (
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-	/* End PBXResourcesBuildPhase section */
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		001001402 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		001000401 /* Sources */ = {
@@ -276,27 +276,27 @@
 				001000021 /* PreviewView.swift in Sources */,
 				001000023 /* SplitEditorView.swift in Sources */,
 				001000025 /* MainEditorView.swift in Sources */,
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-			001001401 /* Sources */ = {
-				isa = PBXSourcesBuildPhase;
-				buildActionMask = 2147483647;
-				files = (
-					001001001 /* AppStateTests.swift in Sources */,
-					001001003 /* DocumentManagerTests.swift in Sources */,
-				);
-				runOnlyForDeploymentPostprocessing = 0;
-			};
-	/* End PBXSourcesBuildPhase section */
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		001001401 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				001001001 /* AppStateTests.swift in Sources */,
+				001001003 /* DocumentManagerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
 
-	/* Begin PBXTargetDependency section */
-			001001006 /* PBXTargetDependency */ = {
-				isa = PBXTargetDependency;
-				target = 001000400 /* MarkyMcMarkface */;
-				targetProxy = 001001005 /* PBXContainerItemProxy */;
-			};
-	/* End PBXTargetDependency section */
+/* Begin PBXTargetDependency section */
+		001001006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 001000400 /* MarkyMcMarkface */;
+			targetProxy = 001001005 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		001000800 /* Debug */ = {
@@ -333,6 +333,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -357,6 +358,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -396,6 +398,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -413,6 +416,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 			};
 			name = Release;
@@ -426,6 +430,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -444,15 +449,16 @@
 			};
 			name = Debug;
 		};
-			001000803 /* Release */ = {
-				isa = XCBuildConfiguration;
-				buildSettings = {
-					ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+		001000803 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MarkyMcMarkface/MarkyMcMarkface.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -468,52 +474,54 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				};
-				name = Release;
 			};
-			001001800 /* Debug */ = {
-				isa = XCBuildConfiguration;
-				buildSettings = {
-					BUNDLE_LOADER = "$(TEST_HOST)";
-					CODE_SIGN_STYLE = Automatic;
-					COMBINE_HIDPI_IMAGES = YES;
-					GENERATE_INFOPLIST_FILE = YES;
-					LD_RUNPATH_SEARCH_PATHS = (
-						"$(inherited)",
-						"@executable_path/../Frameworks",
-						"@loader_path/../Frameworks",
-					);
-					MACOSX_DEPLOYMENT_TARGET = 15.0;
-					PRODUCT_BUNDLE_IDENTIFIER = com.local.MarkyMcMarkfaceTests;
-					PRODUCT_NAME = "$(TARGET_NAME)";
-					SWIFT_EMIT_LOC_STRINGS = NO;
-					SWIFT_VERSION = 5.0;
-					TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarkyMcMarkface.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MarkyMcMarkface";
-				};
-				name = Debug;
+			name = Release;
+		};
+		001001800 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.MarkyMcMarkfaceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarkyMcMarkface.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MarkyMcMarkface";
 			};
-			001001801 /* Release */ = {
-				isa = XCBuildConfiguration;
-				buildSettings = {
-					BUNDLE_LOADER = "$(TEST_HOST)";
-					CODE_SIGN_STYLE = Automatic;
-					COMBINE_HIDPI_IMAGES = YES;
-					GENERATE_INFOPLIST_FILE = YES;
-					LD_RUNPATH_SEARCH_PATHS = (
-						"$(inherited)",
-						"@executable_path/../Frameworks",
-						"@loader_path/../Frameworks",
-					);
-					MACOSX_DEPLOYMENT_TARGET = 15.0;
-					PRODUCT_BUNDLE_IDENTIFIER = com.local.MarkyMcMarkfaceTests;
-					PRODUCT_NAME = "$(TARGET_NAME)";
-					SWIFT_EMIT_LOC_STRINGS = NO;
-					SWIFT_VERSION = 5.0;
-					TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarkyMcMarkface.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MarkyMcMarkface";
-				};
-				name = Release;
+			name = Debug;
+		};
+		001001801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEAD_CODE_STRIPPING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.MarkyMcMarkfaceTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/MarkyMcMarkface.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/MarkyMcMarkface";
 			};
-	/* End XCBuildConfiguration section */
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
 		001000500 /* Build configuration list for PBXNativeTarget "MarkyMcMarkface" */ = {
@@ -522,23 +530,23 @@
 				001000802 /* Debug */,
 				001000803 /* Release */,
 			);
-				defaultConfigurationIsVisible = 0;
-				defaultConfigurationName = Release;
-			};
-			001001500 /* Build configuration list for PBXNativeTarget "MarkyMcMarkfaceTests" */ = {
-				isa = XCConfigurationList;
-				buildConfigurations = (
-					001001800 /* Debug */,
-					001001801 /* Release */,
-				);
-				defaultConfigurationIsVisible = 0;
-				defaultConfigurationName = Release;
-			};
-			001000601 /* Build configuration list for PBXProject "MarkyMcMarkface" */ = {
-				isa = XCConfigurationList;
-				buildConfigurations = (
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		001000601 /* Build configuration list for PBXProject "MarkyMcMarkface" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
 				001000800 /* Debug */,
 				001000801 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		001001500 /* Build configuration list for PBXNativeTarget "MarkyMcMarkfaceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				001001800 /* Debug */,
+				001001801 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
