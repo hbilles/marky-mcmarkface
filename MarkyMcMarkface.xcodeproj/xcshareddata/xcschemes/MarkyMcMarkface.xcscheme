@@ -25,10 +25,23 @@
    <TestAction
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
-      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES"
-      shouldAutocreateTestPlan = "YES">
-   </TestAction>
+	      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+	      shouldUseLaunchSchemeArgsEnv = "YES"
+	      shouldAutocreateTestPlan = "YES">
+	      <Testables>
+	         <TestableReference
+	            skipped = "NO"
+	            parallelizable = "YES">
+	            <BuildableReference
+	               BuildableIdentifier = "primary"
+	               BlueprintIdentifier = "001001400"
+	               BuildableName = "MarkyMcMarkfaceTests.xctest"
+	               BlueprintName = "MarkyMcMarkfaceTests"
+	               ReferencedContainer = "container:MarkyMcMarkface.xcodeproj">
+	            </BuildableReference>
+	         </TestableReference>
+	      </Testables>
+	   </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
