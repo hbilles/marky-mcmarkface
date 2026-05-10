@@ -271,13 +271,15 @@ struct DocumentRow: View {
                 .foregroundColor(.accentColor)
 
             if isEditing {
-                TextField("Name", text: $editingName, onCommit: onCommitRename)
-                    .textFieldStyle(.plain)
+                RenameTextField(
+                    text: $editingName,
+                    onCommit: onCommitRename,
+                    onCancel: onCancelRename
+                )
+                    .frame(height: 20)
                     .padding(4)
                     .background(Color(nsColor: .textBackgroundColor))
-                    .foregroundColor(Color(nsColor: .textColor))
                     .cornerRadius(4)
-                    .onExitCommand(perform: onCancelRename)
             } else {
                 Text(document.title)
                     .lineLimit(1)
@@ -304,13 +306,15 @@ struct FolderHeader: View {
                 .foregroundColor(.orange)
 
             if isEditing {
-                TextField("Name", text: $editingName, onCommit: onCommitRename)
-                    .textFieldStyle(.plain)
+                RenameTextField(
+                    text: $editingName,
+                    onCommit: onCommitRename,
+                    onCancel: onCancelRename
+                )
+                    .frame(height: 20)
                     .padding(4)
                     .background(Color(nsColor: .textBackgroundColor))
-                    .foregroundColor(Color(nsColor: .textColor))
                     .cornerRadius(4)
-                    .onExitCommand(perform: onCancelRename)
             } else {
                 Text(folder.name)
                     .fontWeight(.medium)
@@ -351,6 +355,89 @@ struct NewFolderDialog: View {
             }
         }
         .padding(24)
+    }
+}
+
+// MARK: - Rename Text Field
+
+private struct RenameTextField: NSViewRepresentable {
+    @Binding var text: String
+    let onCommit: () -> Void
+    let onCancel: () -> Void
+
+    func makeNSView(context: Context) -> NSTextField {
+        let textField = SelectAllTextField()
+        textField.delegate = context.coordinator
+        textField.target = context.coordinator
+        textField.action = #selector(Coordinator.commit)
+        textField.isBordered = false
+        textField.isBezeled = false
+        textField.drawsBackground = false
+        textField.focusRingType = .none
+        textField.font = .preferredFont(forTextStyle: .body)
+        textField.textColor = .textColor
+        textField.stringValue = text
+        textField.onCancel = onCancel
+        return textField
+    }
+
+    func updateNSView(_ textField: NSTextField, context: Context) {
+        if textField.stringValue != text {
+            textField.stringValue = text
+        }
+
+        if let textField = textField as? SelectAllTextField {
+            textField.onCancel = onCancel
+            textField.selectAllOnNextFocus()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onCommit: onCommit)
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        @Binding private var text: String
+        private let onCommit: () -> Void
+
+        init(text: Binding<String>, onCommit: @escaping () -> Void) {
+            _text = text
+            self.onCommit = onCommit
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let textField = notification.object as? NSTextField else { return }
+            text = textField.stringValue
+        }
+
+        @objc func commit() {
+            onCommit()
+        }
+    }
+}
+
+private final class SelectAllTextField: NSTextField {
+    var onCancel: (() -> Void)?
+    private var shouldSelectAllOnFocus = true
+
+    func selectAllOnNextFocus() {
+        guard shouldSelectAllOnFocus else { return }
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.shouldSelectAllOnFocus else { return }
+            self.window?.makeFirstResponder(self)
+            self.currentEditor()?.selectAll(nil)
+            self.shouldSelectAllOnFocus = false
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {
+            onCancel?()
+            return
+        }
+
+        super.keyDown(with: event)
     }
 }
 
