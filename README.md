@@ -73,7 +73,9 @@ Each document is saved as a standard `.md` file, so you can easily access and ed
 
 ## License
 
-This project is for personal use only.
+Copyright © 2026 H. Billes. All rights reserved.
+
+This project is publicly visible for personal access and archival purposes only. No license is granted to use, copy, modify, distribute, sublicense, or create derivative works from this software, except as permitted by GitHub's Terms of Service for viewing and forking public repositories on GitHub.
 
 ## Acknowledgments
 
