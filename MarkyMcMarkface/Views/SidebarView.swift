@@ -121,7 +121,7 @@ struct SidebarView: View {
                             appState.persistPreferences()
                         }) {
                             HStack {
-                                Text(order.rawValue)
+                                Text(order.label)
                                 if appState.sortOrder == order {
                                     Image(systemName: "checkmark")
                                 }
@@ -129,11 +129,12 @@ struct SidebarView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down")
+                    Label(appState.sortOrder.label, systemImage: "arrow.up.arrow.down")
+                        .font(.caption)
                 }
                 .menuStyle(.borderlessButton)
-                .frame(width: 20)
                 .help("Sort Documents")
+                .accessibilityLabel("Sort documents")
             }
             .padding(8)
         }

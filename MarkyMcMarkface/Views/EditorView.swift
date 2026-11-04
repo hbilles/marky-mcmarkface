@@ -99,7 +99,14 @@ struct NativeEditorView: NSViewRepresentable {
         var isExternalUpdate = false
         var highlightWorkItem: DispatchWorkItem?
         weak var activeTextView: NSTextView?
+        private let editingUndoManager = UndoManager()
         private var formatObserver: NSObjectProtocol?
+
+        func undoManager(for view: NSTextView) -> UndoManager? {
+            // NSTextView otherwise uses the window's shared undo manager, whose
+            // actions can outlive a note's editor or affect a different note.
+            editingUndoManager
+        }
 
         init(_ parent: NativeEditorView) {
             self.parent = parent

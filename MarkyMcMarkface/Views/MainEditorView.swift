@@ -2,12 +2,16 @@ import SwiftUI
 
 struct MainEditorView: View {
     @EnvironmentObject var appState: AppState
-    @State private var documentContent: String = ""
-    @State private var lastSavedContent: String = ""
-    @State private var autoSaveWorkItem: DispatchWorkItem?
-
     private var hasUnsavedChanges: Bool {
-        documentContent != lastSavedContent
+        guard let id = appState.selectedDocumentID else { return false }
+        return appState.unsavedDocumentIDs.contains(id)
+    }
+
+    private func contentBinding(for document: MarkdownDocument) -> Binding<String> {
+        Binding(
+            get: { appState.documents.first(where: { $0.id == document.id })?.content ?? "" },
+            set: { appState.updateDocumentContent($0, for: document.id) }
+        )
     }
 
     var body: some View {
@@ -18,7 +22,7 @@ struct MainEditorView: View {
             Divider()
 
             // Main content area
-            if appState.selectedDocument != nil {
+            if let document = appState.selectedDocument {
                 // Formatting toolbar (hidden in preview-only mode)
                 if appState.viewMode != .previewOnly {
                     FormattingToolbar()
@@ -29,80 +33,38 @@ struct MainEditorView: View {
                     switch appState.viewMode {
                     case .editorOnly:
                         SimpleEditorView(
-                            text: $documentContent,
+                            text: contentBinding(for: document),
                             fontSize: appState.fontSize
                         )
 
                     case .split:
                         SplitEditorView(
-                            text: $documentContent,
+                            text: contentBinding(for: document),
                             fontSize: appState.fontSize
                         )
 
                     case .previewOnly:
                         SimplePreviewView(
-                            content: documentContent,
+                            content: document.content,
                             fontSize: appState.fontSize
                         )
                     }
                 }
-                .onChange(of: appState.selectedDocumentID) { oldID, _ in
-                    savePendingDocument(id: oldID)
-                    loadDocument()
-                    appState.persistPreferences()
-                }
-                .onChange(of: documentContent) { _, newContent in
-                    appState.updateDocumentContent(newContent)
-                    autoSaveIfNeeded()
-                }
-                .onAppear {
-                    loadDocument()
-                }
-
+                // A new native editor keeps the previous note's undo operations
+                // from being replayed into this note.
+                .id(document.id)
                 // Status bar
-                StatusBar(content: documentContent)
+                StatusBar(content: document.content)
             } else {
                 EmptyStateView()
             }
         }
         .frame(minWidth: 400)
-    }
-
-    private func loadDocument() {
-        if let doc = appState.selectedDocument {
-            documentContent = doc.content
-            lastSavedContent = doc.content
+        .onDisappear {
+            appState.savePendingDocuments()
         }
-    }
-
-    private func autoSaveIfNeeded() {
-        // Cancel any previously scheduled auto-save
-        autoSaveWorkItem?.cancel()
-        guard let documentID = appState.selectedDocumentID else { return }
-        let contentToSave = documentContent
-        let savedBaseline = lastSavedContent
-
-        // Schedule a new debounced auto-save
-        let workItem = DispatchWorkItem { [self, documentID, contentToSave, savedBaseline] in
-            if contentToSave != savedBaseline {
-                let didSave = appState.saveDocument(id: documentID, content: contentToSave)
-                if didSave && appState.selectedDocumentID == documentID && documentContent == contentToSave {
-                    lastSavedContent = contentToSave
-                }
-            }
-        }
-        autoSaveWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: workItem)
-    }
-
-    private func savePendingDocument(id documentID: UUID?) {
-        autoSaveWorkItem?.cancel()
-        autoSaveWorkItem = nil
-        guard let documentID else { return }
-        if documentContent != lastSavedContent {
-            if appState.saveDocument(id: documentID, content: documentContent) {
-                lastSavedContent = documentContent
-            }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+            appState.savePendingDocuments()
         }
     }
 }

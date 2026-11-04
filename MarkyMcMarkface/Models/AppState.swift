@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import Combine
 
 enum ViewMode: String, CaseIterable, Identifiable {
     case editorOnly = "Editor Only"
@@ -24,13 +23,27 @@ enum SortOrder: String, CaseIterable, Identifiable {
     case modifiedAt = "Date Modified"
 
     var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .title: return "Name (A–Z)"
+        case .createdAt: return "Date Created (Newest First)"
+        case .modifiedAt: return "Date Modified (Newest First)"
+        }
+    }
 }
 
 @MainActor
 class AppState: ObservableObject {
     @Published var documents: [MarkdownDocument] = []
     @Published var folders: [Folder] = []
-    @Published var selectedDocumentID: UUID?
+    @Published var selectedDocumentID: UUID? {
+        didSet {
+            guard oldValue != selectedDocumentID else { return }
+            if let oldValue { persistDocument(id: oldValue) }
+            persistPreferences()
+        }
+    }
     @Published var selectedFolderID: UUID?
     @Published var viewMode: ViewMode = .split
     @Published var fontSize: CGFloat = 14
@@ -38,26 +51,21 @@ class AppState: ObservableObject {
     @Published var isShowingRenameDialog = false
     @Published var searchText: String = ""
     @Published var errorMessage: String?
-    @Published var sortOrder: SortOrder = .modifiedAt
+    @Published var sortOrder: SortOrder = .title
+    @Published private(set) var unsavedDocumentIDs: Set<UUID> = []
 
     private let documentManager: DocumentManager
     private let defaults: UserDefaults
-    private var cancellables = Set<AnyCancellable>()
+    private var autoSaveWorkItems: [UUID: DispatchWorkItem] = [:]
+    private let autoSaveDelay: TimeInterval
 
     static let minFontSize: CGFloat = 10
     static let maxFontSize: CGFloat = 32
     static let defaultFontSize: CGFloat = 14
 
     var selectedDocument: MarkdownDocument? {
-        get {
-            guard let id = selectedDocumentID else { return nil }
-            return documents.first { $0.id == id }
-        }
-        set {
-            if let doc = newValue, let index = documents.firstIndex(where: { $0.id == doc.id }) {
-                documents[index] = doc
-            }
-        }
+        guard let id = selectedDocumentID else { return nil }
+        return documents.first { $0.id == id }
     }
 
     var filteredDocuments: [MarkdownDocument] {
@@ -74,13 +82,18 @@ class AppState: ObservableObject {
     }
 
     private var sortComparator: (MarkdownDocument, MarkdownDocument) -> Bool {
-        switch sortOrder {
-        case .title:
-            return { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        case .createdAt:
-            return { $0.createdAt > $1.createdAt }
-        case .modifiedAt:
-            return { $0.modifiedAt > $1.modifiedAt }
+        let order = sortOrder
+        return { lhs, rhs in
+            switch order {
+            case .createdAt where lhs.createdAt != rhs.createdAt:
+                return lhs.createdAt > rhs.createdAt
+            case .modifiedAt where lhs.modifiedAt != rhs.modifiedAt:
+                return lhs.modifiedAt > rhs.modifiedAt
+            default:
+                let comparison = lhs.title.localizedStandardCompare(rhs.title)
+                if comparison != .orderedSame { return comparison == .orderedAscending }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
         }
     }
 
@@ -92,9 +105,11 @@ class AppState: ObservableObject {
         documentsInFolder(nil)
     }
 
-    init(documentManager: DocumentManager = .shared, defaults: UserDefaults = .standard) {
+    init(documentManager: DocumentManager = .shared, defaults: UserDefaults = .standard,
+         autoSaveDelay: TimeInterval = 1.0) {
         self.documentManager = documentManager
         self.defaults = defaults
+        self.autoSaveDelay = autoSaveDelay
         restorePreferences()
         loadDocuments()
     }
@@ -109,7 +124,9 @@ class AppState: ObservableObject {
            let mode = ViewMode(rawValue: savedViewMode) {
             viewMode = mode
         }
-        if let savedSortOrder = defaults.string(forKey: "sortOrder"),
+        // The old sortOrder key was saved even when the user never chose a sort.
+        // Start the notebook's new default at A–Z once, then remember new choices.
+        if let savedSortOrder = defaults.string(forKey: "noteSortOrder"),
            let order = SortOrder(rawValue: savedSortOrder) {
             sortOrder = order
         }
@@ -122,9 +139,11 @@ class AppState: ObservableObject {
     func persistPreferences() {
         defaults.set(fontSize, forKey: "fontSize")
         defaults.set(viewMode.rawValue, forKey: "viewMode")
-        defaults.set(sortOrder.rawValue, forKey: "sortOrder")
+        defaults.set(sortOrder.rawValue, forKey: "noteSortOrder")
         if let docID = selectedDocumentID {
             defaults.set(docID.uuidString, forKey: "selectedDocumentID")
+        } else {
+            defaults.removeObject(forKey: "selectedDocumentID")
         }
     }
 
@@ -144,13 +163,14 @@ class AppState: ObservableObject {
         if documents.isEmpty {
             let welcomeDoc = MarkdownDocument.sampleDocument
             documents.append(welcomeDoc)
+            unsavedDocumentIDs.insert(welcomeDoc.id)
             selectedDocumentID = welcomeDoc.id
             saveCurrentDocument()
         }
 
         // Select first document if none selected, or verify persisted selection still exists
         if selectedDocumentID == nil || !documents.contains(where: { $0.id == selectedDocumentID }) {
-            selectedDocumentID = documents.first?.id
+            selectedDocumentID = filteredDocuments.first?.id
         }
     }
 
@@ -177,28 +197,52 @@ class AppState: ObservableObject {
     }
 
     func saveCurrentDocument() {
-        guard let doc = selectedDocument else { return }
-        do {
-            try documentManager.saveDocument(doc)
-        } catch {
-            handleError(error)
-        }
+        guard let id = selectedDocumentID else { return }
+        persistDocument(id: id)
     }
 
     func updateDocumentContent(_ content: String) {
-        guard let id = selectedDocumentID,
-              let index = documents.firstIndex(where: { $0.id == id }) else { return }
+        guard let id = selectedDocumentID else { return }
+        updateDocumentContent(content, for: id)
+    }
+
+    func updateDocumentContent(_ content: String, for id: UUID) {
+        guard let index = documents.firstIndex(where: { $0.id == id }),
+              documents[index].content != content else { return }
         documents[index].updateContent(content)
+        unsavedDocumentIDs.insert(id)
+        autoSaveWorkItems[id]?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.persistDocument(id: id)
+        }
+        autoSaveWorkItems[id] = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + autoSaveDelay, execute: workItem)
     }
 
     @discardableResult
     func saveDocument(id: UUID, content: String) -> Bool {
-        guard let index = documents.firstIndex(where: { $0.id == id }) else { return false }
-        var document = documents[index]
-        document.updateContent(content)
+        guard documents.contains(where: { $0.id == id }) else { return false }
+        updateDocumentContent(content, for: id)
+        return persistDocument(id: id)
+    }
+
+    @discardableResult
+    func savePendingDocuments() -> Bool {
+        var allSaved = true
+        for id in unsavedDocumentIDs {
+            if !persistDocument(id: id) { allSaved = false }
+        }
+        return allSaved
+    }
+
+    @discardableResult
+    private func persistDocument(id: UUID) -> Bool {
+        autoSaveWorkItems.removeValue(forKey: id)?.cancel()
+        guard unsavedDocumentIDs.contains(id) else { return true }
+        guard let document = documents.first(where: { $0.id == id }) else { return false }
         do {
             try documentManager.saveDocument(document)
-            documents[index] = document
+            unsavedDocumentIDs.remove(id)
             return true
         } catch {
             handleError(error)
@@ -232,6 +276,8 @@ class AppState: ObservableObject {
         guard let doc = documents.first(where: { $0.id == id }) else { return }
         do {
             try documentManager.deleteDocument(doc)
+            autoSaveWorkItems.removeValue(forKey: id)?.cancel()
+            unsavedDocumentIDs.remove(id)
             documents.removeAll { $0.id == id }
         } catch {
             handleError(error)
@@ -239,7 +285,7 @@ class AppState: ObservableObject {
         }
 
         if selectedDocumentID == id {
-            selectedDocumentID = documents.first?.id
+            selectedDocumentID = filteredDocuments.first?.id
         }
     }
 

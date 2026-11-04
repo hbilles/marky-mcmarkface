@@ -2,12 +2,32 @@ import SwiftUI
 
 @main
 struct MarkyMcMarkfaceApp: App {
-    @StateObject private var appState = AppState()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var appState = makeAppState()
+
+    private static func makeAppState() -> AppState {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        let testPath = environment["MARKY_TEST_LIBRARY"]
+        let isTestProcess = environment["XCTestConfigurationFilePath"] != nil
+            || Bundle.main.bundleIdentifier?.hasSuffix(".testing") == true
+        if testPath != nil || isTestProcess {
+            let directory = testPath.map { URL(fileURLWithPath: $0, isDirectory: true) }
+                ?? FileManager.default.temporaryDirectory.appendingPathComponent("MarkyMcMarkface-Testing")
+            return AppState(
+                documentManager: DocumentManager(appDirectory: directory),
+                defaults: UserDefaults(suiteName: "com.local.MarkyMcMarkface.testing.preferences")!
+            )
+        }
+        #endif
+        return AppState()
+    }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(appState)
+                .onAppear { appDelegate.appState = appState }
         }
         .windowStyle(.automatic)
         .commands {
@@ -72,5 +92,16 @@ struct MarkyMcMarkfaceApp: App {
             SettingsView()
                 .environmentObject(appState)
         }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    weak var appState: AppState?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Complete the debounce before quitting. Keep drafts in memory if saving fails.
+        guard appState?.savePendingDocuments() != false else { return .terminateCancel }
+        return .terminateNow
     }
 }

@@ -9,14 +9,14 @@ A native macOS Markdown editor and reader built with SwiftUI.
 - **Formatting Toolbar**: Quick-access buttons for common Markdown formatting (bold, italic, headings, code, links, lists)
 - **Multiple View Modes**:
   - Editor Only: Focus on writing
-  - Split View: Side-by-side editing and preview with synchronized scrolling
+  - Split View: Side-by-side editing and preview
   - Preview Only: Read-only rendered view
 - **File Organization**: Organize your documents into folders (one level deep)
 - **Font Size Control**: Easily zoom in/out with keyboard shortcuts or toolbar controls
 - **Dark/Light Mode**: Automatic theme adaptation based on system preferences
 - **Auto-Save**: Documents are automatically saved as you type
 - **Document Statistics**: Live word, character, and line counts
-- **Document Sorting**: Sort by name, creation date, or modification date
+- **Document Sorting**: Natural alphabetical order (A–Z) by default; the labeled sidebar menu also offers newest-created and newest-modified order. Reading a note does not change its modification date.
 - **Preference Persistence**: Font size, view mode, and sort order are remembered across sessions
 
 ## Requirements
@@ -43,6 +43,44 @@ Alternatively, build using Swift Package Manager:
 ```bash
 swift build
 ```
+
+## Testing and Safe Iteration
+
+Run the unit and persistence regression tests with `swift test`, or use the shared
+Xcode scheme's Test action (⌘U). Xcode's test host uses a temporary library; tests
+also inject their own temporary directories and preference suites.
+
+For manual testing alongside the normal app, create sample notes and build a
+Debug app with a separate bundle identifier:
+
+```bash
+python3 Scripts/create-test-library.py
+xcodebuild -project MarkyMcMarkface.xcodeproj -scheme MarkyMcMarkface \
+  -configuration Debug -derivedDataPath build/phase1 \
+  PRODUCT_BUNDLE_IDENTIFIER=com.local.MarkyMcMarkface.testing build
+open build/phase1/Build/Products/Debug/MarkyMcMarkface.app
+```
+
+Debug builds whose bundle identifier ends in `.testing` use
+`$TMPDIR/MarkyMcMarkface-Testing/` and a separate preferences suite. The fixture
+script creates 23 notes, including a 1,191-line reference, and refuses to overwrite
+an existing library. Debug builds can also use the `MARKY_TEST_LIBRARY` environment
+variable to select a different test directory. Normal builds continue to use the
+managed library described below.
+
+Pending edits are saved when switching notes, leaving the app, closing an editor
+window, or quitting. If saving fails, the draft stays in memory and quitting is
+canceled so the save can be retried. Switching notes resets the editor's undo
+history, preventing an undo operation from changing a different note.
+
+The first run of this update starts sorting at A–Z, replacing the old automatic
+sort preference. Any choice made in the new sort menu is remembered afterward.
+
+Planned iteration phases:
+
+1. Stable note ordering, saving behavior, and isolated testing.
+2. Editor performance and reliable optional synchronization of split-view scrolling.
+3. Notebook navigation and visual polish, informed by Obsidian's organization and appearance.
 
 ## Keyboard Shortcuts
 
