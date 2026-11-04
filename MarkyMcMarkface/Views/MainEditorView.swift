@@ -40,7 +40,8 @@ struct MainEditorView: View {
                     case .split:
                         SplitEditorView(
                             text: contentBinding(for: document),
-                            fontSize: appState.fontSize
+                            fontSize: appState.fontSize,
+                            synchronizeScrolling: $appState.synchronizeScrolling
                         )
 
                     case .previewOnly:
@@ -60,6 +61,7 @@ struct MainEditorView: View {
             }
         }
         .frame(minWidth: 400)
+        .onChange(of: appState.synchronizeScrolling) { _, _ in appState.persistPreferences() }
         .onDisappear {
             appState.savePendingDocuments()
         }

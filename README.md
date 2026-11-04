@@ -9,7 +9,7 @@ A native macOS Markdown editor and reader built with SwiftUI.
 - **Formatting Toolbar**: Quick-access buttons for common Markdown formatting (bold, italic, headings, code, links, lists)
 - **Multiple View Modes**:
   - Editor Only: Focus on writing
-  - Split View: Side-by-side editing and preview
+  - Split View: Side-by-side editing and preview, with optional synchronized scrolling
   - Preview Only: Read-only rendered view
 - **File Organization**: Organize your documents into folders (one level deep)
 - **Font Size Control**: Easily zoom in/out with keyboard shortcuts or toolbar controls
@@ -56,9 +56,9 @@ Debug app with a separate bundle identifier:
 ```bash
 python3 Scripts/create-test-library.py
 xcodebuild -project MarkyMcMarkface.xcodeproj -scheme MarkyMcMarkface \
-  -configuration Debug -derivedDataPath build/phase1 \
-  PRODUCT_BUNDLE_IDENTIFIER=com.local.MarkyMcMarkface.testing build
-open build/phase1/Build/Products/Debug/MarkyMcMarkface.app
+  -configuration Debug -derivedDataPath build/testing \
+  PRODUCT_BUNDLE_IDENTIFIER=com.local.MarkyMcMarkface.testing CODE_SIGN_IDENTITY=- build
+open build/testing/Build/Products/Debug/MarkyMcMarkface.app
 ```
 
 Debug builds whose bundle identifier ends in `.testing` use
@@ -76,10 +76,23 @@ history, preventing an undo operation from changing a different note.
 The first run of this update starts sorting at A–Z, replacing the old automatic
 sort preference. Any choice made in the new sort menu is remembered afterward.
 
-Planned iteration phases:
+Split view's **Sync scrolling** button links scrolling in both directions and
+remembers your choice. It starts off by default and can also be changed in Settings.
+The panes follow matching proportions of their scrollable content; headings,
+tables, code, and line wrapping can make corresponding source lines appear at
+different heights. Turning sync on aligns the preview to the editor's position.
+Resizing or changing fonts realigns the follower after layout settles.
 
-1. Stable note ordering, saving behavior, and isolated testing.
-2. Editor performance and reliable optional synchronization of split-view scrolling.
+Ordinary text edits refresh syntax highlighting only in the affected paragraphs.
+Edits to code fences use a full refresh so subsequent lines keep the right styling.
+The preview caches parsed Markdown and coalesces typing into updates after a short
+120 ms pause. Autosave still uses the current text immediately, independently of
+preview refreshes.
+
+Iteration phases:
+
+1. Stable note ordering, saving behavior, and isolated testing (implemented).
+2. Editor performance and reliable optional synchronization of split-view scrolling (implemented).
 3. Notebook navigation and visual polish, informed by Obsidian's organization and appearance.
 
 ## Keyboard Shortcuts

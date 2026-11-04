@@ -17,6 +17,10 @@ struct SettingsView: View {
                 }
 
                 Section("Editor") {
+                    Toggle("Synchronize split-view scrolling", isOn: $appState.synchronizeScrolling)
+                        .onChange(of: appState.synchronizeScrolling) { _, _ in
+                            appState.persistPreferences()
+                        }
                     Picker("Default View Mode", selection: $appState.viewMode) {
                         Text("Editor Only").tag(ViewMode.editorOnly)
                         Text("Split View").tag(ViewMode.split)
@@ -32,7 +36,7 @@ struct SettingsView: View {
             }
             .padding()
         }
-        .frame(width: 400, height: 200)
+        .frame(width: 400, height: 240)
     }
 }
 

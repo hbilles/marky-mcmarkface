@@ -46,6 +46,7 @@ class AppState: ObservableObject {
     }
     @Published var selectedFolderID: UUID?
     @Published var viewMode: ViewMode = .split
+    @Published var synchronizeScrolling = false
     @Published var fontSize: CGFloat = 14
     @Published var isShowingNewFolderDialog = false
     @Published var isShowingRenameDialog = false
@@ -117,6 +118,7 @@ class AppState: ObservableObject {
     // MARK: - Preference Persistence
 
     private func restorePreferences() {
+        synchronizeScrolling = defaults.bool(forKey: "synchronizeScrolling")
         if let savedFontSize = defaults.object(forKey: "fontSize") as? CGFloat {
             fontSize = savedFontSize
         }
@@ -137,6 +139,7 @@ class AppState: ObservableObject {
     }
 
     func persistPreferences() {
+        defaults.set(synchronizeScrolling, forKey: "synchronizeScrolling")
         defaults.set(fontSize, forKey: "fontSize")
         defaults.set(viewMode.rawValue, forKey: "viewMode")
         defaults.set(sortOrder.rawValue, forKey: "noteSortOrder")

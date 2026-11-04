@@ -17,6 +17,7 @@ struct NativeEditorView: NSViewRepresentable {
     @Binding var text: String
     let fontSize: CGFloat
     let colorScheme: ColorScheme
+    var onScrollViewReady: ((NSScrollView) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -29,6 +30,7 @@ struct NativeEditorView: NSViewRepresentable {
         }
 
         textView.delegate = context.coordinator
+        textView.textStorage?.delegate = context.coordinator
         textView.isRichText = true
         textView.allowsUndo = true
         textView.backgroundColor = .textBackgroundColor
@@ -50,6 +52,7 @@ struct NativeEditorView: NSViewRepresentable {
         textView.string = text
         context.coordinator.activeTextView = textView
         context.coordinator.applyHighlighting(to: textView)
+        onScrollViewReady?(scrollView)
 
         return scrollView
     }
@@ -58,6 +61,7 @@ struct NativeEditorView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
 
         // Check if font size changed
+        let appearanceChanged = context.coordinator.parent.colorScheme != colorScheme
         let fontSizeChanged = context.coordinator.currentFontSize != fontSize
         context.coordinator.currentFontSize = fontSize
         context.coordinator.parent = self
@@ -83,7 +87,7 @@ struct NativeEditorView: NSViewRepresentable {
 
             context.coordinator.isExternalUpdate = false
             context.coordinator.applyHighlighting(to: textView)
-        } else if fontSizeChanged {
+        } else if fontSizeChanged || appearanceChanged {
             // Font size changed, reapply all formatting
             context.coordinator.applyHighlighting(to: textView)
         }
@@ -93,12 +97,22 @@ struct NativeEditorView: NSViewRepresentable {
         textView.backgroundColor = .textBackgroundColor
     }
 
-    class Coordinator: NSObject, NSTextViewDelegate {
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.highlightWorkItem?.cancel()
+        (scrollView.documentView as? NSTextView)?.textStorage?.delegate = nil
+        (scrollView.documentView as? NSTextView)?.delegate = nil
+    }
+
+    class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         var parent: NativeEditorView
         var currentFontSize: CGFloat = 14
         var isExternalUpdate = false
         var highlightWorkItem: DispatchWorkItem?
         weak var activeTextView: NSTextView?
+        private var pendingHighlightRange: NSRange?
+        private var requiresFullHighlight = false
+        private var fenceLineRanges: [NSRange] = []
+        private(set) var lastHighlightedRange = NSRange(location: 0, length: 0)
         private let editingUndoManager = UndoManager()
         private var formatObserver: NSObjectProtocol?
 
@@ -137,10 +151,40 @@ struct NativeEditorView: NSViewRepresentable {
 
             parent.text = textView.string
 
-            // Debounce syntax highlighting to avoid performance issues during rapid typing
+            scheduleHighlighting(for: textView)
+        }
+
+        func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+                         range editedRange: NSRange, changeInLength delta: Int) {
+            guard editedMask.contains(.editedCharacters), !isExternalUpdate else { return }
+            let text = textStorage.string as NSString
+            let range = NSIntersectionRange(editedRange, NSRange(location: 0, length: text.length))
+            let paragraph = text.paragraphRange(for: range)
+            let oldEnd = editedRange.location + max(0, editedRange.length - delta)
+            let touchesFence = fenceLineRanges.contains {
+                editedRange.location <= NSMaxRange($0) && oldEnd >= $0.location
+            }
+            let changedText = text.substring(with: paragraph)
+            // Fence edits can change the meaning of every subsequent line. Multiple
+            // coalesced edits may also shift previously recorded fence locations.
+            requiresFullHighlight = requiresFullHighlight || touchesFence
+                || changedText.contains("```") || changedText.contains("~~~")
+                || (pendingHighlightRange != nil && !fenceLineRanges.isEmpty)
+            if let pending = pendingHighlightRange {
+                let end = min(text.length, max(NSMaxRange(pending) + max(0, delta), NSMaxRange(paragraph)))
+                let start = min(pending.location, paragraph.location)
+                pendingHighlightRange = NSRange(location: start, length: max(0, end - start))
+            } else {
+                pendingHighlightRange = paragraph
+            }
+        }
+
+        private func scheduleHighlighting(for textView: NSTextView) {
             highlightWorkItem?.cancel()
-            let workItem = DispatchWorkItem { [weak self] in
-                self?.applyHighlighting(to: textView)
+            let workItem = DispatchWorkItem { [weak self, weak textView] in
+                guard let self, let textView else { return }
+                self.applyHighlighting(to: textView,
+                    range: self.requiresFullHighlight ? nil : self.pendingHighlightRange)
             }
             highlightWorkItem = workItem
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: workItem)
@@ -264,59 +308,56 @@ struct NativeEditorView: NSViewRepresentable {
             let newCursorPosition = selectedRange.location + cursorOffset
             textView.setSelectedRange(NSRange(location: newCursorPosition, length: 0))
 
-            highlightWorkItem?.cancel()
-            let workItem = DispatchWorkItem { [weak self] in
-                self?.applyHighlighting(to: textView)
-            }
-            highlightWorkItem = workItem
-            DispatchQueue.main.async(execute: workItem)
+            scheduleHighlighting(for: textView)
         }
 
-        func applyHighlighting(to textView: NSTextView) {
+        func applyHighlighting(to textView: NSTextView, range requestedRange: NSRange? = nil) {
+            highlightWorkItem?.cancel()
+            highlightWorkItem = nil
+            guard let storage = textView.textStorage else { return }
             let text = textView.string
-            guard !text.isEmpty else { return }
+            let fullRange = NSRange(location: 0, length: (text as NSString).length)
+            let range = requestedRange.map { (text as NSString).paragraphRange(
+                for: NSIntersectionRange($0, fullRange)) } ?? fullRange
+            lastHighlightedRange = range
+            pendingHighlightRange = nil
+            requiresFullHighlight = false
 
-            let fullRange = NSRange(location: 0, length: text.utf16.count)
-            guard let textStorage = textView.textStorage else { return }
-
-            // Preserve the selection
-            let selectedRanges = textView.selectedRanges
-
-            // Begin editing
-            textStorage.beginEditing()
-
-            // Reset to default style with current font size
-            let defaultFont = NSFont.monospacedSystemFont(ofSize: currentFontSize, weight: .regular)
-            let defaultColor = parent.colorScheme == .dark ? NSColor.white : NSColor.textColor
-
-            textStorage.setAttributes([
-                .font: defaultFont,
-                .foregroundColor: defaultColor
-            ], range: fullRange)
-
-            // Apply highlighting rules
+            let baseAttributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedSystemFont(ofSize: currentFontSize, weight: .regular),
+                .foregroundColor: parent.colorScheme == .dark ? NSColor.white : NSColor.textColor
+            ]
+            textView.typingAttributes = baseAttributes
+            guard fullRange.length > 0 else { fenceLineRanges = []; return }
+            let selection = textView.selectedRanges
             let rules = MarkdownSyntaxRules.rules(for: parent.colorScheme, fontSize: currentFontSize)
-
-            for rule in rules {
-                let matches = rule.pattern.matches(in: text, options: [], range: fullRange)
-                for match in matches {
-                    textStorage.addAttributes(rule.attributes, range: match.range)
+            let fences = MarkdownSyntaxRules.fencedCode(in: text)
+            fenceLineRanges = fences.lines
+            storage.beginEditing()
+            storage.setAttributes(baseAttributes, range: range)
+            // Inline rules operate on whole changed paragraphs, so removing a
+            // delimiter also clears the old attributes on that paragraph.
+            for rule in rules.dropLast() {
+                for match in rule.pattern.matches(in: text, range: range) {
+                    storage.addAttributes(rule.attributes, range: match.range)
                 }
             }
-
-            // End editing
-            textStorage.endEditing()
-
-            // Restore selection
-            textView.selectedRanges = selectedRanges
-
-            // Force complete layout so the text view's frame reflects the true
-            // content height. Without this, NSLayoutManager's lazy layout can
-            // leave the bottom of the visible area un-rendered in long documents,
-            // causing text to disappear until the user scrolls.
-            if let layoutManager = textView.layoutManager,
-               let textContainer = textView.textContainer {
-                layoutManager.ensureLayout(for: textContainer)
+            for block in fences.blocks {
+                let intersection = NSIntersectionRange(block, range)
+                if intersection.length > 0 {
+                    storage.setAttributes(rules.last!.attributes, range: intersection)
+                }
+            }
+            storage.endEditing()
+            textView.selectedRanges = selection
+            if let layout = textView.layoutManager, let container = textView.textContainer {
+                if requestedRange == nil {
+                    // Fully lay out a newly loaded document or changed font to
+                    // keep the long-document scrollbar and bottom text correct.
+                    layout.ensureLayout(for: container)
+                } else {
+                    layout.ensureLayout(forBoundingRect: textView.visibleRect, in: container)
+                }
             }
         }
     }
@@ -328,6 +369,41 @@ struct MarkdownSyntaxRules {
     struct Rule {
         let pattern: NSRegularExpression
         let attributes: [NSAttributedString.Key: Any]
+    }
+
+    static func fencedCode(in text: String) -> (blocks: [NSRange], lines: [NSRange]) {
+        guard text.contains("```") || text.contains("~~~") else { return ([], []) }
+        let source = text as NSString
+        var blocks: [NSRange] = []
+        var lines: [NSRange] = []
+        var opening: (location: Int, marker: Character, count: Int)?
+        var offset = 0
+        while offset < source.length {
+            let range = source.lineRange(for: NSRange(location: offset, length: 0))
+            let line = source.substring(with: range)
+            let indentation = line.prefix { $0 == " " }.count
+            let trimmed = line.dropFirst(indentation)
+            if indentation <= 3, let marker = trimmed.first, marker == "`" || marker == "~" {
+                let count = trimmed.prefix { $0 == marker }.count
+                let suffix = trimmed.dropFirst(count)
+                if let start = opening {
+                    if marker == start.marker, count >= start.count,
+                       suffix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        blocks.append(NSRange(location: start.location, length: NSMaxRange(range) - start.location))
+                        lines.append(range)
+                        opening = nil
+                    }
+                } else if count >= 3, marker != "`" || !suffix.contains("`") {
+                    opening = (range.location, marker, count)
+                    lines.append(range)
+                }
+            }
+            offset = NSMaxRange(range)
+        }
+        if let start = opening {
+            blocks.append(NSRange(location: start.location, length: source.length - start.location))
+        }
+        return (blocks, lines)
     }
 
     // MARK: - Pre-compiled regex patterns (cached as static lets)
@@ -431,11 +507,13 @@ struct MarkdownSyntaxRules {
 struct SimpleEditorView: View {
     @Binding var text: String
     let fontSize: CGFloat
+    var onScrollViewReady: ((NSScrollView) -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        NativeEditorView(text: $text, fontSize: fontSize, colorScheme: colorScheme)
+        NativeEditorView(text: $text, fontSize: fontSize, colorScheme: colorScheme,
+                         onScrollViewReady: onScrollViewReady)
             .background(Color(nsColor: .textBackgroundColor))
     }
 }

@@ -110,6 +110,14 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(reloaded.sortOrder, .createdAt)
     }
 
+    func testScrollSynchronizationIsOptInAndPreferencePersists() {
+        let state = AppState(documentManager: manager, defaults: defaults)
+        XCTAssertFalse(state.synchronizeScrolling)
+        state.synchronizeScrolling = true
+        state.persistPreferences()
+        XCTAssertTrue(AppState(documentManager: manager, defaults: defaults).synchronizeScrolling)
+    }
+
     func testBrowsingRecentlyModifiedNotesDoesNotReorderOrWriteThem() throws {
         let recording = RecordingDocumentManager(appDirectory: temporaryDirectory)
         var older = MarkdownDocument(title: "Alpha", content: "First body")
