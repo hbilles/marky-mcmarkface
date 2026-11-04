@@ -25,6 +25,8 @@
 		001001003 /* DocumentManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001001004 /* DocumentManagerTests.swift */; };
 		001002001 /* ScrollSynchronizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001002002 /* ScrollSynchronizer.swift */; };
 		001002003 /* EditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001002004 /* EditorTests.swift */; };
+		001003001 /* QuickSwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001003002 /* QuickSwitcherView.swift */; };
+		001003003 /* NotebookNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 001003004 /* NotebookNavigationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +61,8 @@
 		001001100 /* MarkyMcMarkfaceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MarkyMcMarkfaceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		001002002 /* ScrollSynchronizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollSynchronizer.swift; sourceTree = "<group>"; };
 		001002004 /* EditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTests.swift; sourceTree = "<group>"; };
+		001003002 /* QuickSwitcherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickSwitcherView.swift; sourceTree = "<group>"; };
+		001003004 /* NotebookNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookNavigationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -132,6 +136,7 @@
 				001000022 /* PreviewView.swift */,
 				001000024 /* SplitEditorView.swift */,
 				001000026 /* MainEditorView.swift */,
+				001003002 /* QuickSwitcherView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -159,6 +164,7 @@
 				001001002 /* AppStateTests.swift */,
 				001001004 /* DocumentManagerTests.swift */,
 				001002004 /* EditorTests.swift */,
+				001003004 /* NotebookNavigationTests.swift */,
 			);
 			path = MarkyMcMarkfaceTests;
 			sourceTree = "<group>";
@@ -283,6 +289,7 @@
 				001000021 /* PreviewView.swift in Sources */,
 				001000023 /* SplitEditorView.swift in Sources */,
 				001000025 /* MainEditorView.swift in Sources */,
+				001003001 /* QuickSwitcherView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -293,6 +300,7 @@
 				001001001 /* AppStateTests.swift in Sources */,
 				001001003 /* DocumentManagerTests.swift in Sources */,
 				001002003 /* EditorTests.swift in Sources */,
+				001003003 /* NotebookNavigationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

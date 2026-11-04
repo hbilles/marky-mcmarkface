@@ -11,13 +11,33 @@ A native macOS Markdown editor and reader built with SwiftUI.
   - Editor Only: Focus on writing
   - Split View: Side-by-side editing and preview, with optional synchronized scrolling
   - Preview Only: Read-only rendered view
-- **File Organization**: Organize your documents into folders (one level deep)
+- **Notebook Navigation**: All, Pinned, and Recently Opened views, plus collapsible notebooks and back/forward history
+- **Quick Switcher**: Open notes with ⌘O; search titles, notebook names, and note content
+- **File Organization**: Organize notes into notebooks backed by folders (one level deep)
 - **Font Size Control**: Easily zoom in/out with keyboard shortcuts or toolbar controls
 - **Dark/Light Mode**: Automatic theme adaptation based on system preferences
 - **Auto-Save**: Documents are automatically saved as you type
 - **Document Statistics**: Live word, character, and line counts
 - **Document Sorting**: Natural alphabetical order (A–Z) by default; the labeled sidebar menu also offers newest-created and newest-modified order. Reading a note does not change its modification date.
-- **Preference Persistence**: Font size, view mode, and sort order are remembered across sessions
+- **Preference Persistence**: Pins, recently opened notes, collapsed notebooks, font size, view mode, and sort order are remembered across sessions
+
+## Finding and Organizing Notes
+
+Use **All** for the full library, **Pinned** for notes you keep close, and **Recent**
+for recently opened notes. Pins and visits are saved separately from note content;
+reading and navigating leave modification dates unchanged.
+
+Press **⌘O** to open the quick switcher. Type a title, notebook name, or phrase;
+use the arrow keys and Return to open a result, or Escape to cancel. Title matches
+appear first. **⌘F** focuses the sidebar search, where content matches include a
+short excerpt. Opening a switcher result clears sidebar filters and reveals its
+notebook. Back and Forward revisit notes without losing pending edits.
+
+Click a note's title in the breadcrumb bar to rename it. The pin button or **⇧⌘P**
+keeps it in Pinned. Note context menus offer rename, move, and Reveal in Finder.
+Create a notebook with **⇧⌘N**, then use its plus button to add notes. **⌘N** adds a
+note to the current notebook; the plus beside **Unfiled notes** explicitly creates
+one at the library root. Deleting a notebook keeps its notes in Unfiled notes.
 
 ## Requirements
 
@@ -66,7 +86,9 @@ Debug builds whose bundle identifier ends in `.testing` use
 script creates 23 notes, including a 1,191-line reference, and refuses to overwrite
 an existing library. Debug builds can also use the `MARKY_TEST_LIBRARY` environment
 variable to select a different test directory. Normal builds continue to use the
-managed library described below.
+managed library described below. Each overridden test directory gets its own
+preferences suite, keeping Xcode's test host separate from the interactive sample
+notebook.
 
 Pending edits are saved when switching notes, leaving the app, closing an editor
 window, or quitting. If saving fails, the draft stays in memory and quitting is
@@ -93,14 +115,18 @@ Iteration phases:
 
 1. Stable note ordering, saving behavior, and isolated testing (implemented).
 2. Editor performance and reliable optional synchronization of split-view scrolling (implemented).
-3. Notebook navigation and visual polish, informed by Obsidian's organization and appearance.
+3. Notebook navigation and visual polish, informed by Obsidian's organization and appearance (implemented).
 
 ## Keyboard Shortcuts
 
 | Action | Shortcut |
 |--------|----------|
-| New Document | ⌘N |
-| New Folder | ⇧⌘N |
+| New Note | ⌘N |
+| New Notebook | ⇧⌘N |
+| Open a Note / Quick Switcher | ⌘O |
+| Search Notes | ⌘F |
+| Back / Forward | ⌘[ / ⌘] |
+| Pin / Unpin Note | ⇧⌘P |
 | Save | ⌘S |
 | Editor Only View | ⌘1 |
 | Split View | ⌘2 |

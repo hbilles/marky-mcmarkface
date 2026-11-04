@@ -37,6 +37,16 @@ struct MarkdownDocument: Identifiable, Codable, Hashable {
         title = newTitle
         modifiedAt = Date()
     }
+
+    func excerpt(matching query: String) -> String? {
+        guard let token = query.split(whereSeparator: \.isWhitespace).first,
+              let match = content.range(of: String(token), options: [.caseInsensitive, .diacriticInsensitive]) else { return nil }
+        let start = content.index(match.lowerBound, offsetBy: -35, limitedBy: content.startIndex) ?? content.startIndex
+        let end = content.index(match.upperBound, offsetBy: 85, limitedBy: content.endIndex) ?? content.endIndex
+        return (start == content.startIndex ? "" : "…")
+            + content[start..<end].replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            + (end == content.endIndex ? "" : "…")
+    }
 }
 
 extension MarkdownDocument {

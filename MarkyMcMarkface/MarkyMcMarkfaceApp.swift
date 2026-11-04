@@ -1,4 +1,5 @@
 import SwiftUI
+import CryptoKit
 
 @main
 struct MarkyMcMarkfaceApp: App {
@@ -16,11 +17,20 @@ struct MarkyMcMarkfaceApp: App {
                 ?? FileManager.default.temporaryDirectory.appendingPathComponent("MarkyMcMarkface-Testing")
             return AppState(
                 documentManager: DocumentManager(appDirectory: directory),
-                defaults: UserDefaults(suiteName: "com.local.MarkyMcMarkface.testing.preferences")!
+                defaults: UserDefaults(suiteName: testingPreferencesSuite(for: testPath))!
             )
         }
         #endif
         return AppState()
+    }
+
+    static func testingPreferencesSuite(for libraryOverride: String?) -> String {
+        let base = "com.local.MarkyMcMarkface.testing.preferences"
+        guard let libraryOverride else { return base }
+        let path = URL(fileURLWithPath: libraryOverride).standardizedFileURL.path
+        let digest = SHA256.hash(data: Data(path.utf8)).prefix(8)
+            .map { String(format: "%02x", $0) }.joined()
+        return "\(base).\(digest)"
     }
 
     var body: some Scene {
@@ -32,15 +42,34 @@ struct MarkyMcMarkfaceApp: App {
         .windowStyle(.automatic)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Document") {
-                    appState.createNewDocument()
+                Button("New Note") {
+                    appState.createNewDocument(in: appState.selectedFolderID)
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
-                Button("New Folder") {
-                    appState.createNewFolder()
+                Button("New Notebook…") {
+                    appState.isShowingNewFolderDialog = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
+
+            CommandMenu("Navigate") {
+                Button("Back") { appState.navigateHistory(direction: -1) }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .disabled(!appState.canNavigateBack)
+                Button("Forward") { appState.navigateHistory(direction: 1) }
+                    .keyboardShortcut("]", modifiers: .command)
+                    .disabled(!appState.canNavigateForward)
+                Divider()
+                Button("Open a Note…") { appState.isQuickSwitcherPresented = true }
+                    .keyboardShortcut("o", modifiers: .command)
+                Button("Search Notes") { appState.focusNotebookSearch() }
+                    .keyboardShortcut("f", modifiers: .command)
+                Button("Toggle Pin") {
+                    if let id = appState.selectedDocumentID { appState.togglePin(id) }
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .disabled(appState.selectedDocumentID == nil)
             }
 
             CommandGroup(replacing: .saveItem) {
@@ -50,7 +79,7 @@ struct MarkyMcMarkfaceApp: App {
                 .keyboardShortcut("s", modifiers: .command)
             }
 
-            CommandMenu("View") {
+            CommandGroup(after: .sidebar) {
                 Button("Editor Only") {
                     appState.viewMode = .editorOnly
                     appState.persistPreferences()

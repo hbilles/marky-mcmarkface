@@ -74,7 +74,11 @@ struct MainEditorView: View {
 // MARK: - Status Bar
 
 struct StatusBar: View {
+    @EnvironmentObject var appState: AppState
     let content: String
+    private var hasUnsavedChanges: Bool {
+        appState.selectedDocumentID.map { appState.unsavedDocumentIDs.contains($0) } ?? false
+    }
 
     private var wordCount: Int {
         let words = content.split { $0.isWhitespace || $0.isNewline }
@@ -92,12 +96,14 @@ struct StatusBar: View {
     var body: some View {
         Divider()
         HStack(spacing: 16) {
-            Text("\(wordCount) words")
-            Text("\(characterCount) characters")
-            Text("\(lineCount) lines")
+            Label(hasUnsavedChanges ? "Unsaved changes" : "Saved", systemImage: hasUnsavedChanges ? "circle" : "checkmark.circle")
+                .foregroundStyle(hasUnsavedChanges ? Color.orange : Color.secondary)
             Spacer()
+            Text("\(wordCount) words")
+            Text("\(lineCount) lines")
         }
-        .font(.system(size: 11).monospacedDigit())
+        .help("\(characterCount) characters")
+        .font(.system(size: 10).monospacedDigit())
         .foregroundColor(.secondary)
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
@@ -110,84 +116,105 @@ struct StatusBar: View {
 struct EditorToolbar: View {
     @EnvironmentObject var appState: AppState
     let hasUnsavedChanges: Bool
+    @State private var isRenaming = false
+    @State private var titleDraft = ""
 
     var body: some View {
-        HStack(spacing: 16) {
-            // Document title with unsaved indicator
-            if let doc = appState.selectedDocument {
-                HStack(spacing: 4) {
-                    Image(systemName: "doc.text")
-                        .foregroundColor(.secondary)
-                    Text(doc.title)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                    if hasUnsavedChanges {
-                        Circle()
-                            .fill(Color.orange)
-                            .frame(width: 8, height: 8)
-                            .help("Unsaved changes")
+        HStack(spacing: 8) {
+            Button { appState.navigateHistory(direction: -1) } label: { Image(systemName: "chevron.left") }
+                .disabled(!appState.canNavigateBack).help("Back (⌘[)").accessibilityLabel("Back")
+            Button { appState.navigateHistory(direction: 1) } label: { Image(systemName: "chevron.right") }
+                .disabled(!appState.canNavigateForward).help("Forward (⌘])").accessibilityLabel("Forward")
+            Divider().frame(height: 16).padding(.horizontal, 3)
+            HStack(spacing: 6) {
+                Text("Notes").foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(.tertiary)
+                if let document = appState.selectedDocument {
+                    if document.folderID != nil {
+                        Text(appState.notebookName(for: document)).foregroundStyle(.secondary).lineLimit(1).frame(maxWidth: 100)
+                        Image(systemName: "chevron.right").font(.system(size: 8)).foregroundStyle(.tertiary)
                     }
+                    Button {
+                        titleDraft = document.title
+                        isRenaming = true
+                    } label: {
+                        Text(document.title).fontWeight(.medium).lineLimit(1)
+                    }
+                    .help("Rename note")
+                    .accessibilityLabel("Rename \(document.title)")
+                    .popover(isPresented: $isRenaming) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Note title").font(.headline)
+                            RenameTextField(text: $titleDraft, onCommit: renameNote, onCancel: { isRenaming = false })
+                                .frame(width: 270, height: 24)
+                                .padding(7)
+                                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                            HStack {
+                                Spacer()
+                                Button("Cancel") { isRenaming = false }
+                                Button("Rename", action: renameNote)
+                                    .buttonStyle(.borderedProminent)
+                                    .disabled(titleDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                        }.padding(16)
+                    }
+                    if hasUnsavedChanges { Circle().fill(Color.orange).frame(width: 5, height: 5).help("Unsaved changes") }
+                } else {
+                    Text("Your notebook").foregroundStyle(.secondary)
                 }
             }
+            .font(.system(size: 12))
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
-
-            // View mode picker - using buttons for better control
+            if let id = appState.selectedDocumentID {
+                Button { appState.togglePin(id) } label: {
+                    Image(systemName: appState.pinnedDocumentIDs.contains(id) ? "pin.fill" : "pin")
+                        .foregroundStyle(appState.pinnedDocumentIDs.contains(id) ? NotebookTheme.accent : Color.secondary)
+                }
+                .help(appState.pinnedDocumentIDs.contains(id) ? "Unpin note (⇧⌘P)" : "Pin note (⇧⌘P)")
+                .accessibilityLabel(appState.pinnedDocumentIDs.contains(id) ? "Unpin note" : "Pin note")
+            }
             HStack(spacing: 2) {
                 ForEach(ViewMode.allCases) { mode in
-                    Button(action: {
+                    Button {
                         appState.viewMode = mode
                         appState.persistPreferences()
-                    }) {
-                        Text(mode.rawValue)
-                            .font(.system(size: 11, weight: .medium))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
+                    } label: {
+                        Image(systemName: mode.icon).frame(width: 27, height: 24)
+                            .foregroundStyle(appState.viewMode == mode ? NotebookTheme.accent : Color.secondary)
+                            .background(appState.viewMode == mode ? NotebookTheme.accent.opacity(0.12) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 5))
                     }
-                    .buttonStyle(.plain)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(appState.viewMode == mode ? Color.accentColor : Color.clear)
-                    )
-                    .foregroundColor(appState.viewMode == mode ? .white : .primary)
+                    .help(mode.rawValue)
+                    .accessibilityLabel(mode.rawValue)
+                    .accessibilityValue(appState.viewMode == mode ? "Selected" : "")
                 }
             }
             .padding(2)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-            )
-
-            Divider()
-                .frame(height: 20)
-
-            // Font size controls
-            HStack(spacing: 6) {
-                Button(action: { appState.decreaseFontSize() }) {
-                    Image(systemName: "minus")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 20, height: 20)
-                }
-                .buttonStyle(.bordered)
-                .help("Decrease Font Size (⌘-)")
-
-                Text("\(Int(appState.fontSize))")
-                    .font(.system(size: 12, weight: .medium).monospacedDigit())
-                    .foregroundColor(.secondary)
-                    .frame(width: 24)
-
-                Button(action: { appState.increaseFontSize() }) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 10, weight: .bold))
-                        .frame(width: 20, height: 20)
-                }
-                .buttonStyle(.bordered)
-                .help("Increase Font Size (⌘+)")
-            }
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
+            Menu {
+                Text("Text size: \(Int(appState.fontSize)) pt")
+                Divider()
+                Button("Increase text size") { appState.increaseFontSize() }.disabled(appState.fontSize >= AppState.maxFontSize)
+                Button("Decrease text size") { appState.decreaseFontSize() }.disabled(appState.fontSize <= AppState.minFontSize)
+                Button("Reset text size") { appState.resetFontSize() }
+            } label: { Text("Aa").font(.system(size: 13, weight: .medium)) }
+            .menuStyle(.borderlessButton).fixedSize().help("Text size: \(Int(appState.fontSize)) pt")
+            .accessibilityLabel("Text size")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .buttonStyle(.plain)
+        .font(.system(size: 12))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: appState.selectedDocumentID) { _, _ in isRenaming = false }
+    }
+
+    private func renameNote() {
+        let name = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let id = appState.selectedDocumentID else { return }
+        appState.renameDocument(id, to: name)
+        isRenaming = false
     }
 }
 
@@ -202,16 +229,16 @@ struct EmptyStateView: View {
                 .font(.system(size: 64))
                 .foregroundColor(.secondary)
 
-            Text("No Document Selected")
+            Text("Room for your next idea")
                 .font(.title2)
                 .foregroundColor(.secondary)
 
-            Text("Select a document from the sidebar or create a new one.")
+            Text("Choose a note, or start a new one in your notebook.")
                 .font(.body)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
 
-            Button("Create New Document") {
+            Button("New note") {
                 appState.createNewDocument()
             }
             .buttonStyle(.borderedProminent)
@@ -225,8 +252,8 @@ struct EmptyStateView: View {
 
                 HStack(spacing: 24) {
                     VStack(alignment: .leading, spacing: 4) {
-                        ShortcutHint(keys: "⌘N", action: "New Document")
-                        ShortcutHint(keys: "⇧⌘N", action: "New Folder")
+                        ShortcutHint(keys: "⌘N", action: "New note")
+                        ShortcutHint(keys: "⌘O", action: "Open a note")
                         ShortcutHint(keys: "⌘S", action: "Save")
                     }
                     VStack(alignment: .leading, spacing: 4) {
